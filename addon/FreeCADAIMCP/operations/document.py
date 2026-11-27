@@ -11,7 +11,10 @@ from .registry import method
 
 
 def _safe_name(name: str | None) -> str:
-    cleaned = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in (name or "")).strip("_")
+    cleaned = "".join(
+        ch if (ch.isascii() and (ch.isalnum() or ch == "_")) else "_"
+        for ch in (name or "")
+    ).strip("_")
     return cleaned or "AI_Document"
 
 
