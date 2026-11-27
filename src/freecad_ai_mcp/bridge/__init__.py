@@ -1,0 +1,1 @@
+"""Bridge client and configuration."""

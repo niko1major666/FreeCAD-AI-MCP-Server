@@ -1,4 +1,4 @@
-"""Bridge configuration and state-file discovery."""
+"""Bridge discovery and configuration."""
 from __future__ import annotations
 
 import json
@@ -7,16 +7,15 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = 8765
-DEFAULT_TIMEOUT = 60.0
-STATE_DIR_NAME = "FreeCADAIMCP"
+from .bridge.protocol import DEFAULT_HOST, DEFAULT_PORT, DEFAULT_TIMEOUT
+
+STATE_DIR_NAME = "FreeCADMCPBridge"
 STATE_FILE = "bridge.json"
 
 
 def default_state_dirs() -> list[Path]:
     candidates: list[Path] = []
-    env_dir = os.environ.get("FREECAD_AI_MCP_STATE_DIR")
+    env_dir = os.environ.get("FREECAD_MCP_STATE_DIR")
     if env_dir:
         candidates.append(Path(env_dir))
     if os.name == "nt":
@@ -37,7 +36,7 @@ def default_state_dirs() -> list[Path]:
 
 
 def find_state_file() -> Path | None:
-    explicit = os.environ.get("FREECAD_AI_MCP_STATE_FILE")
+    explicit = os.environ.get("FREECAD_MCP_STATE_FILE")
     if explicit:
         path = Path(explicit)
         return path if path.exists() else None
@@ -64,12 +63,15 @@ def _safe_float(value, default: float) -> float:
 
 @dataclass
 class BridgeConfig:
+    backend: str = "headless"
     host: str = DEFAULT_HOST
     port: int = DEFAULT_PORT
     token: str = ""
     timeout: float = DEFAULT_TIMEOUT
     state_file: str | None = None
     freecad_version: str | None = None
+    gui: bool | None = None
+    assembly_available: bool | None = None
     pid: int | None = None
 
     @classmethod
@@ -81,23 +83,32 @@ class BridgeConfig:
                 state = json.loads(state_file.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 state = {}
+        backend = os.environ.get("FREECAD_MCP_BACKEND") or str(state.get("backend") or "headless")
+        if backend not in ("headless", "gui"):
+            backend = "headless"
         return cls(
-            host=os.environ.get("FREECAD_AI_MCP_HOST") or str(state.get("host") or DEFAULT_HOST),
-            port=_safe_int(os.environ.get("FREECAD_AI_MCP_PORT") or state.get("port"), DEFAULT_PORT),
-            token=os.environ.get("FREECAD_AI_MCP_TOKEN") or str(state.get("token") or ""),
-            timeout=_safe_float(os.environ.get("FREECAD_AI_MCP_TIMEOUT"), DEFAULT_TIMEOUT),
+            backend=backend,
+            host=os.environ.get("FREECAD_MCP_HOST") or str(state.get("host") or DEFAULT_HOST),
+            port=_safe_int(os.environ.get("FREECAD_MCP_PORT") or state.get("port"), DEFAULT_PORT),
+            token=os.environ.get("FREECAD_MCP_TOKEN") or str(state.get("token") or ""),
+            timeout=_safe_float(os.environ.get("FREECAD_MCP_TIMEOUT"), DEFAULT_TIMEOUT),
             state_file=str(state_file) if state_file is not None else None,
-            freecad_version=state.get("version"),
+            freecad_version=state.get("freecad_version"),
+            gui=state.get("gui"),
+            assembly_available=state.get("assembly_available"),
             pid=_safe_int(state.get("pid"), 0) or None,
         )
 
     def public(self) -> dict:
         return {
+            "backend": self.backend,
             "host": self.host,
             "port": self.port,
             "timeout": self.timeout,
             "state_file": self.state_file,
             "freecad_version": self.freecad_version,
+            "gui": self.gui,
+            "assembly_available": self.assembly_available,
             "pid": self.pid,
             "token_configured": bool(self.token),
         }

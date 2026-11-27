@@ -1,32 +1,6 @@
-"""MCP tool modules."""
+"""MCP tool registry."""
 from __future__ import annotations
 
-from . import (
-    boolean_ops,
-    document,
-    export_ops,
-    object_tools,
-    partdesign,
-    primitives,
-    scene,
-    sketch,
-    system,
-    transaction,
-    transform,
-    view,
-)
+from . import bridge_tools, document_tools
 
-MODULES = [
-    system,
-    scene,
-    document,
-    primitives,
-    sketch,
-    partdesign,
-    boolean_ops,
-    transform,
-    export_ops,
-    object_tools,
-    transaction,
-    view,
-]
+MODULES = [bridge_tools, document_tools]

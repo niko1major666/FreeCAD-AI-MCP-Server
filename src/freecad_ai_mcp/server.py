@@ -1,29 +1,32 @@
-"""MCP server entry point."""
+"""MCP server entry point (Phase 1: bridge + read-only tools)."""
 from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer
 
 from . import __version__
-from .bridge import FreeCADBridge
+from .bridge.client import FreeCADBridge
+from .resources import register as register_resources
 from .tools import MODULES
 
-INSTRUCTIONS = """You are connected to a live FreeCAD session through a transactional operation layer.
+INSTRUCTIONS = """You are connected to FreeCAD through a thin MCP operation layer.
+
+This is Phase 1: bridge and read-only inspection only. Modeling, assembly and drawing
+tools are intentionally not exposed yet; their schemas are available as resources
+(schema://feature, schema://assembly, schema://drawing).
 
 Workflow:
-1. Call freecad_status and freecad_ping first to verify the bridge.
-2. Inspect before modifying: freecad_scene_summary, freecad_object_info, freecad_selection.
-3. For multi-step edits, wrap work in an explicit transaction:
-   freecad_transaction_begin -> operations -> freecad_transaction_commit
-   (or freecad_transaction_rollback on failure).
-4. Every mutating tool accepts dry_run=true. A dry run executes inside a rollback
-   transaction and returns the intended result without changing the document.
-5. Destructive tools (freecad_object_delete, freecad_document_close) require confirm=true.
-6. Use object names returned by the scene tools; never guess names.
-7. Sketch workflow: freecad_body_create -> freecad_sketch_create ->
-   freecad_sketch_add_geometry -> freecad_sketch_add_constraint ->
-   freecad_partdesign_pad/pocket -> freecad_partdesign_fillet/chamfer.
-8. Export with absolute paths. Existing files are protected unless overwrite=true.
-9. The layer never executes arbitrary Python; use the semantic tools instead.
+1. Call bridge_ping to verify the bridge and see the FreeCAD version.
+2. Call bridge_status for the active document and backend.
+3. Call document_list before inspecting.
+4. Call document_inspect for a compact object tree, validity and topology counts.
+5. Read docs://bridge-contract when you need the wire protocol or error codes.
+
+Rules:
+- Never guess document or object names; use document_list/document_inspect first.
+- Raw Face/Edge indices are not part of the public contract. Semantic selectors arrive
+  with the Phase 2 FeatureSpec compiler.
+- Do not use any GUI automation; all operations go through the bridge.
+- If the bridge is not running, start it in headless mode (preferred) or the GUI workbench.
 """
 
 
@@ -31,13 +34,14 @@ def create_server(bridge: FreeCADBridge | None = None) -> MCPServer:
     mcp = MCPServer(
         "FreeCAD AI 操作层",
         title="FreeCAD AI Operation Layer",
-        description="A transactional MCP operation layer for controlling a live FreeCAD session",
+        description="A declarative MCP operation layer for FreeCAD (Phase 1: read-only bridge)",
         version=__version__,
         instructions=INSTRUCTIONS,
     )
     service = bridge or FreeCADBridge()
     for module in MODULES:
         module.register(mcp, service)
+    register_resources(mcp)
     return mcp
 
 

@@ -1,94 +1,85 @@
 # FreeCAD AI 操作层 MCP Server
 
-**FreeCAD AI Operation Layer MCP Server** — 通过 Model Context Protocol 让 AI 安全地操作正在运行的 FreeCAD 会话。
+> **Phase 1：桥接与只读能力**。本项目按 `docs/ARCHITECTURE_PROMPT.md` 的规格分阶段实现；当前只交付 `bridge_ping / bridge_status / document_list / document_inspect`，建模、装配、出图在后续 Phase 加入。
 
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![FreeCAD](https://img.shields.io/badge/FreeCAD-1.0%2B-orange)
-![MCP](https://img.shields.io/badge/MCP-2.3%2B-purple)
-![License](https://img.shields.io/badge/license-MIT-green)
+## 1. 架构
 
-## 这是什么
-
-大多数 FreeCAD MCP 项目把 FreeCAD API 暴露成工具，并允许 AI 执行任意 Python。本项目关注的是**操作层**：
-
-- **事务化**：每个修改自动提交为一个可撤销的 FreeCAD 事务，或加入显式事务。
-- **可预览**：所有修改工具都支持 `dry_run=true`，在回滚事务中执行并返回预期结果。
-- **语义化**：文档、草图、约束、Pad/Pocket/Fillet/Chamfer、布尔、变换、导入导出等高层操作，而不是 `exec()`。
-- **可审计**：本地回环 + token 认证 + 路径校验 + 危险操作确认。
-
-## 架构
-
-```
-┌──────────────┐   stdio    ┌──────────────────┐   TCP + JSON-RPC   ┌──────────────────────────┐
-│ MCP Client   │◄──────────►│ freecad-ai-mcp   │◄──────────────────►│ FreeCAD Addon (Workbench)│
-│ (Cline etc.) │            │ (Python, venv)   │  127.0.0.1:8765    │ QTimer main-thread queue │
-└──────────────┘            └──────────────────┘                    └────────────┬─────────────┘
-                                                                                 │
-                                                                       ┌─────────▼─────────┐
-                                                                       │ FreeCAD Document  │
-                                                                       │ Undo / Transactions│
-                                                                       └───────────────────┘
+```text
+MCP Client (Cline / Claude Desktop)
+  │ stdio JSON-RPC
+  ▼
+freecad-ai-mcp (thin Python package, no FreeCAD import)
+  │ TCP + NDJSON JSON-RPC + token
+  ▼
+FreeCAD bridge
+  ├─ headless: freecadcmd + queue + single worker thread  (default)
+  └─ GUI:      FreeCAD addon + QTimer main-thread dispatcher
+  ▼
+FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 ```
 
-- `addon/FreeCADAIMCP`：安装在 FreeCAD 里的 Workbench，启动本地桥接服务。
-- `src/freecad_ai_mcp`：独立 Python MCP Server，用 stdio 与 AI 客户端通信。
-- 桥接协议：NDJSON JSON-RPC 2.0，token 认证，状态文件 `%APPDATA%\FreeCAD\FreeCADAIMCP\bridge.json`。
+- MCP server 是瘦客户端，不 import FreeCAD。
+- bridge 在 FreeCAD 的 Python 解释器内运行，负责结构化 JSON 返回。
+- GUI 模式的所有写操作走主线程队列；headless 模式由 FreeCADCmd 主线程消费队列。
+- headless 是默认路径；GUI 通过配置/状态文件切换。
 
-## 功能
+## 2. Phase 1 工具
 
-- **45 个 MCP 工具**，覆盖：
-  - 场景/对象检查、选择、属性
-  - 文档创建/打开/保存/关闭/切换
-  - Part 图元：Box/Cylinder/Sphere/Cone/Torus/Wedge
-  - Sketcher：创建草图、直线/圆/圆弧/矩形/多段线、常用约束、求解校验
-  - PartDesign：Body、Pad、Pocket、Fillet、Chamfer
-  - Part 布尔：Cut/Fuse/Common/MultiFuse
-  - 变换：移动/旋转/设置 Placement
-  - 导入导出：STEP/IGES/BREP/STL/OBJ/FCStd
-  - 事务：begin/commit/rollback、undo/redo、history
-  - 视图：fit/预设视角/PNG 截图
-- 所有修改工具支持 `dry_run` 预览。
-- 危险操作（删除对象、关闭文档）必须 `confirm=true`。
-- 路径必须为绝对路径；导出默认不覆盖已有文件。
-
-## 环境要求
-
-| 组件 | 版本 |
+| 工具 | 职责 |
 |---|---|
-| FreeCAD | 1.0+（Windows 已验证；Linux/macOS 理论可用） |
-| Python（MCP Server） | 3.10+ |
-| MCP SDK | `mcp>=2.3.0` |
-| MCP 客户端 | Cline / Claude Desktop / 其他支持 stdio 的客户端 |
+| `bridge_ping` | 返回 FreeCAD 版本、backend、GUI 状态、Assembly 可用性、协议版本 |
+| `bridge_status` | 返回 pid、文档数、活动文档、队列深度、后端 |
+| `document_list` | 列出文档（名称、标签、文件、活动、对象数） |
+| `document_inspect` | 返回对象树、对象摘要、形状有效性、拓扑计数、紧凑参数 |
 
-## 快速开始（Windows）
+工具 description 已写明输入、前置条件、返回结构、典型失败模式。
 
-### 1. 安装 FreeCAD 插件
+## 3. Phase 1 MCP Resources
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\install_addon.ps1
-```
+| URI | 内容 |
+|---|---|
+| `docs://architecture-prompt` | 架构规格 |
+| `docs://bridge-contract` | bridge 契约 |
+| `schema://feature` | `FeatureSpec` Schema（Phase 2 编译器） |
+| `schema://assembly` | `AssemblySpec` Schema（Phase 3 编译器） |
+| `schema://drawing` | `DrawingSpec` Schema（Phase 4 编译器） |
 
-重启 FreeCAD → 选择 **AI MCP** 工作台 → 点击 **Start AI MCP Bridge**。
-控制台会显示监听地址，并在 `%APPDATA%\FreeCAD\FreeCADAIMCP\bridge.json` 写入端口与 token。
+## 4. 快速开始（Windows，headless 默认）
 
-可选：切换到 AI MCP 工作台时自动启动桥接。在 FreeCAD 的 Python 控制台执行一次：
-
-```python
-import FreeCAD
-FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/FreeCADAIMCP").SetBool("AutoStart", True)
-```
-
-### 2. 安装 MCP Server
+### 4.1 安装 MCP Server
 
 ```powershell
 cd D:\cline桌面端\FreeCAD-AI-MCP-Server
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-### 3. 在 Cline 中配置
+### 4.2 启动 headless bridge
 
-编辑 `C:\Users\<你>\.cline\data\settings\cline_mcp_settings.json`（或在 Cline 的 MCP 设置里添加）：
+```powershell
+# 终端 A：无界面 FreeCAD + bridge
+D:\freecad\bin\freecadcmd.exe bridge\headless_bridge.py
+```
+
+或打开一个样例文档（用环境变量传参，避免 FreeCADCmd 把 `--open` 当成自己的选项）：
+
+```powershell
+$env:FREECAD_MCP_OPEN = 'D:\models\sample.FCStd'
+D:\freecad\bin\freecadcmd.exe bridge\headless_bridge.py
+```
+
+或使用辅助脚本：
+
+```powershell
+.\scripts\run_headless_bridge.ps1 -Open D:\models\sample.FCStd
+```
+
+状态文件写入 `%APPDATA%\FreeCAD\FreeCADMCPBridge\bridge.json`（包含 host/port/token/backend）。
+
+### 4.3 在 Cline 中配置
+
+编辑 `C:\Users\<你>\.cline\data\settings\cline_mcp_settings.json`：
 
 ```json
 {
@@ -104,112 +95,69 @@ python -m venv .venv
 }
 ```
 
-重启 MCP 连接后，先调用 `freecad_status` / `freecad_ping`。
+重载 MCP 连接后调用 `bridge_ping` / `document_list`。
 
-## 推荐工作流
-
-```text
-freecad_status
-freecad_ping
-freecad_scene_summary
-freecad_transaction_begin {"label": "build bracket"}
-freecad_body_create
-freecad_sketch_create {"body": "Body", "plane": "XY"}
-freecad_sketch_add_geometry {"sketch": "Sketch", "geometry": [{"type": "rectangle", "corner1": [0,0], "corner2": [80,40]}]}
-freecad_sketch_add_constraint {"sketch": "Sketch", "constraints": [{"type": "distance_x", "geometry1": 0, "point1": 1, "geometry2": 0, "point2": 2, "value": 80}]}
-freecad_partdesign_pad {"sketch": "Sketch", "length": 8}
-freecad_partdesign_fillet {"base": "Pad", "edges": [1,2], "radius": 2}
-freecad_transaction_commit
-freecad_export {"path": "D:\\models\\bracket.step", "overwrite": true}
-```
-
-预览某个操作：
-
-```text
-freecad_primitive_create {"kind": "box", "length": 20, "dry_run": true}
-```
-
-`dry_run` 会在一个回滚事务中执行，返回“本应创建/修改什么”，不会改变文档。
-
-## 工具一览
-
-| 分组 | 工具 |
-|---|---|
-| 连接 | `freecad_status`, `freecad_ping`, `freecad_reconnect`, `freecad_capabilities` |
-| 场景 | `freecad_scene_summary`, `freecad_object_info`, `freecad_selection`, `freecad_object_properties` |
-| 文档 | `freecad_document_list` / `create` / `open` / `save` / `close` / `activate` |
-| 图元 | `freecad_primitive_create` |
-| 草图 | `freecad_sketch_create` / `add_geometry` / `add_constraint` / `validate` / `summary` |
-| PartDesign | `freecad_body_create`, `freecad_partdesign_pad` / `pocket` / `fillet` / `chamfer` |
-| 布尔 | `freecad_boolean` |
-| 变换 | `freecad_transform_move` / `rotate` / `set_placement` / `info` |
-| 导入导出 | `freecad_export`, `freecad_import` |
-| 对象 | `freecad_object_set_property`, `freecad_object_delete` |
-| 事务 | `freecad_transaction_begin` / `commit` / `rollback` / `status`, `freecad_undo` / `redo`, `freecad_history_info` |
-| 视图 | `freecad_view_fit` / `isometric` / `set` / `screenshot` |
-
-完整参数见 [docs/TOOLS.md](docs/TOOLS.md)。
-
-## 事务与预览
-
-FreeCAD 1.x 的事务**不可嵌套**。本项目采用：
-
-- **自动事务**：单个修改工具默认 `openTransaction` → 执行 → `commitTransaction`，一次操作 = 一步撤销。
-- **显式事务**：`freecad_transaction_begin` 后，所有修改加入同一事务，`commit` / `rollback` 一次完成。显式事务期间禁止 `dry_run`（否则会回滚掉用户的工作）。
-- **预览**：`dry_run=true` 时在一个临时事务中执行，捕获结果后 `abortTransaction`，返回 `_transaction.mode = "preview"`。
-
-返回结果中的 `_transaction` 字段会标明本次操作的模式：
-
-```json
-{"mode": "auto | explicit | preview", "label": "create", "committed": true}
-```
-
-详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
-
-## 安全模型
-
-- 桥接只绑定 `127.0.0.1`，随机端口 + 随机 token，token 写入当前用户的 `%APPDATA%`。
-- 不提供任意 Python 执行工具。
-- 文件路径必须是绝对路径；导出默认不覆盖；`.FCStd` 保存/关闭有明确语义。
-- 删除对象/关闭文档需要 `confirm=true`；有依赖的对象需要 `force=true`。
-- `object.set_property` 只允许安全类型（长度/角度/布尔/字符串等），拒绝 `Shape/Base/Tool/Profile/Support` 等拓扑链接。
-- 建议不要把桥接端口暴露到公网；如需远程，使用 SSH 隧道或受控反向代理，并设置 `FREECAD_AI_MCP_HOST/PORT/TOKEN`。
-
-## 开发与测试
+### 4.4 GUI 模式（可选）
 
 ```powershell
-# 单元测试（不需要 FreeCAD）
-.\.venv\Scripts\python.exe -m pytest -q
-
-# FreeCADCmd 操作层冒烟测试
-& 'D:\freecad\bin\freecadcmd.exe' 'tests\freecad_smoke.py'
-
-# 无界面桥接 + MCP 全链路 E2E
-& 'D:\freecad\bin\freecadcmd.exe' 'scripts\headless_bridge.py'   # 终端 A
-.\.venv\Scripts\python.exe 'scripts\e2e_headless_client.py'       # 终端 B
+powershell -ExecutionPolicy Bypass -File .\scripts\install_bridge.ps1 -Force
 ```
 
-已验证环境：FreeCAD 1.0.0 / 内置 Python 3.11.10 / Windows / MCP SDK 2.3.0。
-`tests/freecad_smoke.py` 覆盖文档、图元、草图+约束、Pad、Fillet、布尔、STEP/STL 导出、预览回滚、显式事务回滚、删除、属性修改与保存。
+重启 FreeCAD → 选择 **FreeCAD MCP** 工作台 → 点击 **Start MCP Bridge**。
+状态文件中的 `backend` 会是 `gui`；MCP server 不需要改配置，只需重新读取状态文件（或调用 `bridge_ping` 触发重连）。
 
-## 目录结构
+## 5. Phase 1 验收
 
-```
-addon/FreeCADAIMCP/      FreeCAD Workbench + 本地桥接 + 操作层
-src/freecad_ai_mcp/      独立 MCP Server（stdio）+ 桥接客户端 + 45 个工具
-tests/                   pytest 单元测试 + FreeCADCmd 冒烟测试
-scripts/                 安装、无界面桥接、E2E、API 探针
-docs/                    架构、安装、工具、协议
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase1.py
 ```
 
-## 路线图
+脚本会：
 
-- [ ] GUI 端到端自动化测试（当前已验证 FreeCADCmd 全链路）
-- [ ] 更多 PartDesign 特征（Revolution/Loft/Sweep/Thickness）
-- [ ] 草图约束的批量校验与冲突诊断
-- [ ] 装配（Assembly）操作层
-- [ ] 操作历史导出/回放（审计）
-- [ ] macOS/Linux 验证
+1. 用 `freecadcmd` 生成 `Phase1Sample.FCStd`（Box + MountHole）；
+2. 以环境变量启动 headless bridge（独立 state dir）；
+3. 作为**真实 MCP stdio 客户端**完成 `initialize → tools/list → tools/call → resources/list → resources/read`；
+4. 断言 4 个工具、5 个 Resources、FreeCAD 1.0、文档存在、Box/MountHole 有效；
+5. 停止 bridge。
+
+预期最后一行：`PHASE1_ACCEPTANCE_OK`。
+
+## 6. 仓库结构
+
+```text
+src/freecad_ai_mcp/       MCP server（stdio）+ 桥接客户端 + 只读工具 + Resources
+bridge/FreeCADMCPBridge/  FreeCAD 侧 bridge（GUI addon + 共享操作）
+bridge/headless_bridge.py headless 入口（freecadcmd）
+docs/                     规格、差距分析、Phase 计划/报告、schema、bridge 契约
+tests/                    pytest（协议/配置/工具转发）
+scripts/                  安装、headless 启动、Phase 1 验收
+prototype/                规格之前的原型（仅参考，不是交付物）
+```
+
+## 7. 路线图
+
+| Phase | 内容 | 状态 |
+|---|---|---|
+| 1 | 桥接 + 只读 | 当前 |
+| 2 | `FeatureSpec` + 编译器（prismatic） | 待开始 |
+| 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 待开始 |
+| 4 | `DrawingSpec` + TechDraw + ISO 比例 + PDF | 待开始 |
+| 5 | 打包、示例、一条命令启动 | 待开始 |
+
+## 8. 本机探测结论
+
+- FreeCAD `1.0.0`（Rev 39109）。
+- `Assembly` 模块可用；`Assembly::AssemblyObject`、`Assembly::JointGroup` 可创建。
+- `GroundedJoint / PlaneCoincident / Axial` 不是可直接 `addObject` 的类型；原生 joint 是 `JointGroup` 内的 `App::FeaturePython`，通过 `JointObject.Joint` 设置 `JointType`。Phase 3 会按真实 API 映射，不假设同名类型。
+- 本机 TechDraw/PDF 的 GUI 依赖在 Phase 4 验证。
+
+## 9. 多 Agent 协作
+
+`scripts/dev/qwen_review.py` 使用本机 Cline 配置的 `alibaba-cn / qwen4-max / xhigh` 对架构与 Phase 计划做独立评审；评审结果写入 `docs/QWEN_REVIEW_*.md`。API key 只在运行时读取，不打印、不提交。
+
+## 10. 原型说明
+
+`prototype/` 是在收到架构规格之前完成的 MVP（45 个低层工具）。它不参与安装与测试，只作为桥接/FreeCAD API 的参考资产。
 
 ## License
 

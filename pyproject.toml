@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "freecad-ai-mcp"
 version = "0.1.0"
-description = "FreeCAD AI 操作层 MCP Server — a transactional operation layer for controlling a live FreeCAD session through the Model Context Protocol"
+description = "A declarative, phase-gated MCP operation layer for FreeCAD"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 authors = [{ name = "niko1major666" }]
-keywords = ["freecad", "mcp", "cad", "ai", "model-context-protocol", "partdesign", "sketcher"]
+keywords = ["freecad", "mcp", "cad", "declarative", "assembly", "techdraw"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -18,7 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: CAD",
 ]
-dependencies = ["mcp>=2.3.0"]
+dependencies = ["mcp==2.3.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
@@ -31,6 +31,9 @@ package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+freecad_ai_mcp = ["resources_data/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
