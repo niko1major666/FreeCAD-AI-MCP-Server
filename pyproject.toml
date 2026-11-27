@@ -20,6 +20,9 @@ classifiers = [
 ]
 dependencies = ["mcp>=2.3.0"]
 
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
 [project.scripts]
 freecad-ai-mcp = "freecad_ai_mcp.__main__:main"
 
