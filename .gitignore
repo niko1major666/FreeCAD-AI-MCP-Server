@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# FreeCAD / CAD artifacts
+*.FCStd
+*.FCStd1
+*.step
+*.stp
+*.iges
+*.igs
+*.brep
+*.stl
+*.obj
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local bridge state (never commit tokens)
+bridge.json
+*.token
