@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schema://assembly",
+  "title": "AssemblySpec",
+  "description": "Placement-first declarative assembly. Parts reference existing document objects via `source`; mates are semantic ports (<part_ref>:<port>), never raw FaceN/EdgeN indices. backend=placement (default) is the only implemented compiler backend in Phase 3A; native joints are reserved and rejected by the compiler.",
+  "type": "object",
+  "required": ["name", "parts", "mates"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {"$ref": "#/$defs/identifier", "description": "Assembly name."},
+    "document": {"type": "string", "minLength": 1, "maxLength": 128, "description": "Optional target document name."},
+    "backend": {
+      "type": "string",
+      "enum": ["placement", "auto", "native"],
+      "default": "placement",
+      "description": "placement = deterministic placement math; auto = native pre-check then placement fallback (currently always placement); native = reserved, rejected by the Phase 3A compiler."
+    },
+    "parts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/part"}},
+    "mates": {"type": "array", "default": [], "items": {"$ref": "#/$defs/mate"}},
+    "placements": {
+      "type": "object",
+      "default": {},
+      "additionalProperties": {"$ref": "#/$defs/placement"},
+      "description": "Optional per-part placement keyed by parts[].ref; deterministic input for the placement backend."
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+    },
+    "vec3": {
+      "type": "array",
+      "items": {"type": "number"},
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "port_ref": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}:(?:[a-z][a-z0-9_]*)(?::[A-Za-z_][A-Za-z0-9_]{0,63})*$",
+      "not": {"pattern": "(?i)(?:^|:)(?:face|edge|vertex|wire|shell|solid)\\d*$"},
+      "description": "Semantic selector <part_ref>:<port>, e.g. plate:topmost_planar_face, block:hole_axis, plate:mount_face:boss. Raw topology (Face6, Edge12) is rejected."
+    },
+    "placement": {
+      "type": "object",
+      "required": ["position"],
+      "additionalProperties": false,
+      "properties": {
+        "position": {"$ref": "#/$defs/vec3"},
+        "axis": {"$ref": "#/$defs/vec3", "default": [0, 0, 1]},
+        "angle_deg": {"type": "number", "default": 0.0}
+      }
+    },
+    "part": {
+      "type": "object",
+      "required": ["ref"],
+      "additionalProperties": false,
+      "properties": {
+        "ref": {"$ref": "#/$defs/identifier", "description": "Stable semantic id used by mates; never a document object name."},
+        "source": {"type": "string", "minLength": 1, "maxLength": 128, "description": "Existing document object name/label; defaults to ref."},
+        "grounded": {"type": "boolean", "default": false, "description": "Grounded parts keep their placement and anchor the mate graph."},
+        "placement": {"$ref": "#/$defs/placement", "description": "Explicit placement for this part; wins over placements[ref]."}
+      }
+    },
+    "mate": {
+      "oneOf": [
+        {"$ref": "#/$defs/mate_fixed"},
+        {"$ref": "#/$defs/mate_plane_coincident"},
+        {"$ref": "#/$defs/mate_axial"},
+        {"$ref": "#/$defs/mate_distance"}
+      ]
+    },
+    "mate_fixed": {
+      "type": "object",
+      "required": ["type", "a", "b"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "type": {"const": "fixed"},
+        "a": {"$ref": "#/$defs/port_ref", "description": "Parent port (already placed side)."},
+        "b": {"$ref": "#/$defs/port_ref", "description": "Child port (moved side)."},
+        "offset": {"type": "number", "default": 0.0, "description": "Scalar gap along the contact normal (mm)."}
+      }
+    },
+    "mate_plane_coincident": {
+      "type": "object",
+      "required": ["type", "a", "b"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "type": {"const": "plane_coincident"},
+        "a": {"$ref": "#/$defs/port_ref"},
+        "b": {"$ref": "#/$defs/port_ref"},
+        "offset": {"type": "number", "default": 0.0},
+        "reverse": {"type": "boolean", "default": false, "description": "Keep both normals aligned instead of mirrored (no contact flip)."}
+      }
+    },
+    "mate_axial": {
+      "type": "object",
+      "required": ["type", "a", "b"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "type": {"const": "axial"},
+        "a": {"$ref": "#/$defs/port_ref"},
+        "b": {"$ref": "#/$defs/port_ref"},
+        "allow_translation": {"type": "boolean", "default": false},
+        "offset": {"type": "number", "default": 0.0}
+      }
+    },
+    "mate_distance": {
+      "type": "object",
+      "required": ["type", "a", "b", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "type": {"const": "distance"},
+        "a": {"$ref": "#/$defs/port_ref"},
+        "b": {"$ref": "#/$defs/port_ref"},
+        "value": {"type": "number"}
+      }
+    }
+  }
+}
