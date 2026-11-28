@@ -1,6 +1,6 @@
 # FreeCAD AI 操作层 MCP Server
 
-> **Phase 1：桥接与只读能力**。本项目按 `docs/ARCHITECTURE_PROMPT.md` 的规格分阶段实现；当前只交付 `bridge_ping / bridge_status / document_list / document_inspect`，建模、装配、出图在后续 Phase 加入。
+> **Phase 2：FeatureSpec prismatic 编译器 + 建模工具**。Phase 1 的桥接/只读能力保持；装配与出图在 Phase 3/4 加入。
 
 ## 1. 架构
 
@@ -23,7 +23,7 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 - GUI 模式的所有写操作走主线程队列；headless 模式由 FreeCADCmd 主线程消费队列。
 - headless 是默认路径；GUI 通过配置/状态文件切换。
 
-## 2. Phase 1 工具
+## 2. 工具（Phase 1 + Phase 2）
 
 | 工具 | 职责 |
 |---|---|
@@ -31,16 +31,19 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `bridge_status` | 返回 pid、文档数、活动文档、队列深度、后端 |
 | `document_list` | 列出文档（名称、标签、文件、活动、对象数） |
 | `document_inspect` | 返回对象树、对象摘要、形状有效性、拓扑计数、紧凑参数 |
+| `model_create` | 编译 FeatureSpec（prismatic）并构建 PartDesign 特征树 |
+| `model_inspect` | 返回零件特征树、形状、拓扑计数与可复用的语义选择器 |
+| `model_list` | 列出文档中的 Body/Sketch/Part 特征与角色 |
 
-工具 description 已写明输入、前置条件、返回结构、典型失败模式。
+工具 description 已写明输入、前置条件、返回结构、典型失败模式；公共输入不含裸 Face/Edge 索引。
 
-## 3. Phase 1 MCP Resources
+## 3. MCP Resources
 
 | URI | 内容 |
 |---|---|
 | `docs://architecture-prompt` | 架构规格 |
 | `docs://bridge-contract` | bridge 契约 |
-| `schema://feature` | `FeatureSpec` Schema（Phase 2 编译器） |
+| `schema://feature` | `FeatureSpec` Schema（Phase 2 已实现） |
 | `schema://assembly` | `AssemblySpec` Schema（Phase 3 编译器） |
 | `schema://drawing` | `DrawingSpec` Schema（Phase 4 编译器） |
 
@@ -106,7 +109,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install_bridge.ps1 -Force
 重启 FreeCAD → 选择 **FreeCAD MCP** 工作台 → 点击 **Start MCP Bridge**。
 状态文件中的 `backend` 会是 `gui`；MCP server 不需要改配置，只需重新读取状态文件（或调用 `bridge_ping` 触发重连）。
 
-## 5. Phase 1 验收
+## 5. 验收
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\acceptance_phase1.py
@@ -117,10 +120,18 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install_bridge.ps1 -Force
 1. 用 `freecadcmd` 生成 `Phase1Sample.FCStd`（Box + MountHole）；
 2. 以环境变量启动 headless bridge（独立 state dir）；
 3. 作为**真实 MCP stdio 客户端**完成 `initialize → tools/list → tools/call → resources/list → resources/read`；
-4. 断言 4 个工具、5 个 Resources、FreeCAD 1.0、文档存在、Box/MountHole 有效；
+4. 断言 Phase 1 工具子集、5 个 Resources、FreeCAD 1.0、文档存在、Box/MountHole 有效；
 5. 停止 bridge。
 
 预期最后一行：`PHASE1_ACCEPTANCE_OK`。
+
+Phase 2：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase2.py
+```
+
+用真实 MCP stdio 客户端 + headless bridge 编译 100×60×12 板 + 中心 Ø8.5 通孔，`model_inspect` 校验有效 B-Rep；预期最后一行 `PHASE_2_ACCEPTANCE_OK`。详见 `docs/PHASE_2_REPORT.md`。
 
 ## 6. 仓库结构
 
@@ -138,9 +149,9 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 
 | Phase | 内容 | 状态 |
 |---|---|---|
-| 1 | 桥接 + 只读 | 当前 |
-| 2 | `FeatureSpec` + 编译器（prismatic） | 待开始 |
-| 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 待开始 |
+| 1 | 桥接 + 只读 | 已完成 |
+| 2 | `FeatureSpec` + 编译器（prismatic） | 已完成（当前） |
+| 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 下一步 |
 | 4 | `DrawingSpec` + TechDraw + ISO 比例 + PDF | 待开始 |
 | 5 | 打包、示例、一条命令启动 | 待开始 |
 

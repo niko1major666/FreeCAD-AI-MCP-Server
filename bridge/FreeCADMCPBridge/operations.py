@@ -71,6 +71,9 @@ def list_documents(ctx, params):
 # Ensure documents.inspect is registered.
 from . import inspect as _inspect  # noqa: E402,F401
 
+# Ensure model.create / model.inspect / model.list are registered.
+from . import model as _model  # noqa: E402,F401
+
 
 def get_handlers():
     return dict(HANDLERS)

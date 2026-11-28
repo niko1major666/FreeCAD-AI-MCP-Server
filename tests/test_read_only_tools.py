@@ -36,7 +36,16 @@ def test_phase1_tools_and_resources_registered():
     mcp = create_server(FakeBridge())
     tools = asyncio.run(mcp.list_tools())
     names = {tool.name for tool in tools}
-    assert names == {"bridge_ping", "bridge_status", "document_list", "document_inspect"}
+    # Phase 1 read-only tools stay registered; Phase 2 adds model_create/model_inspect/model_list.
+    assert names == {
+        "bridge_ping",
+        "bridge_status",
+        "document_list",
+        "document_inspect",
+        "model_create",
+        "model_inspect",
+        "model_list",
+    }
     resources = asyncio.run(mcp.list_resources())
     uris = {str(resource.uri) for resource in resources}
     assert {

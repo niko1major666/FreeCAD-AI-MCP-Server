@@ -128,7 +128,8 @@ print("SAMPLE_SAVED", r"{sample}")
 
                     tools = await session.list_tools()
                     names = {tool.name for tool in tools.tools}
-                    assert names == {"bridge_ping", "bridge_status", "document_list", "document_inspect"}, names
+                    required = {"bridge_ping", "bridge_status", "document_list", "document_inspect"}
+                    assert required <= names, names
 
                     resources = await session.list_resources()
                     uris = {str(resource.uri) for resource in resources.resources}

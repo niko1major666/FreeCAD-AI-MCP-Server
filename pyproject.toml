@@ -18,7 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: CAD",
 ]
-dependencies = ["mcp==2.3.0"]
+dependencies = ["mcp==2.3.0", "jsonschema>=4.20"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
@@ -33,7 +33,7 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-freecad_ai_mcp = ["resources_data/*.md"]
+freecad_ai_mcp = ["resources_data/*.md", "resources_data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

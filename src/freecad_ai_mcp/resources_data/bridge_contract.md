@@ -149,6 +149,76 @@
 - 无活动文档：`NO_DOCUMENT`（`-32006`）。
 - 指定文档不存在：`NOT_FOUND`（`-32001`）。
 
+### 4.5 `model.create`
+
+参数：`payload`（编译器产出的 FeatureSpec plan，包含 `name`、`sketches`、`operations`、`parameters`、可选 `document`）。
+
+响应（bridge 原始 payload；MCP 层再包信封）：
+
+```json
+{
+  "ok": true,
+  "document": {"name": "mounting_plate", "label": "mounting_plate", "created": true, "active": "mounting_plate"},
+  "object": {"name": "Body", "label": "Body", "type": "PartDesign::Body", "tip": "Pocket"},
+  "shape": {"valid": true, "solids": 1, "faces": 7, "edges": 15, "vertices": 10, "volume": 71319.059792},
+  "valid": true,
+  "sketches": ["Sketch", "Sketch001"],
+  "features": ["Pad", "Pocket"],
+  "selectors": ["sketch:base_profile", "hole:center_hole:inner_cylindrical"],
+  "warnings": [],
+  "objects_created": ["document:mounting_plate", "Body", "Sketch", "Sketch001", "Pad", "Pocket"],
+  "objects_modified": []
+}
+```
+
+失败：schema/选择器/几何可行性错误由 MCP 编译器在调用 bridge 前返回；bridge 端的 `OPERATION_FAILED` 表示 FreeCAD 构建失败（如无效 B-Rep、fillet 选择器命中 0 条边）。
+
+### 4.6 `model.inspect`
+
+参数：`object?`（Body/Part 的 Name）、`document?`、`include_shape?`（默认 true）。
+
+响应：
+
+```json
+{
+  "ok": true,
+  "document": {"name": "mounting_plate", "label": "mounting_plate", "active": true, "object_count": 8},
+  "model": {
+    "name": "Body",
+    "label": "Body",
+    "type": "PartDesign::Body",
+    "role": "body",
+    "shape": {"valid": true, "solids": 1, "faces": 7, "edges": 15, "vertices": 10},
+    "features": [{"name": "Pad", "label": "Pad", "type": "PartDesign::Pad", "role": "feature"}],
+    "selectors": ["hole:center_hole:inner_cylindrical"]
+  },
+  "warnings": [],
+  "objects_created": [],
+  "objects_modified": []
+}
+```
+
+### 4.7 `model.list`
+
+参数：`document?`、`include_shape?`（默认 false）。
+
+响应：
+
+```json
+{
+  "ok": true,
+  "document": {"name": "mounting_plate", "label": "mounting_plate", "active": true, "object_count": 8},
+  "objects": [
+    {"name": "Body", "label": "Body", "type": "PartDesign::Body", "parent": null, "role": "body", "parameters": {}},
+    {"name": "Pad", "label": "Pad", "type": "PartDesign::Pad", "parent": "Body", "role": "feature", "parameters": {"Length": 12.0}}
+  ],
+  "tree": [{"name": "Body", "label": "Body", "type": "PartDesign::Body", "children": []}],
+  "active": "mounting_plate",
+  "objects_created": [],
+  "objects_modified": []
+}
+```
+
 ## 5. MCP 工具信封与命名映射
 
 MCP 工具不直接返回 bridge 的原始 payload，而是统一包一层：

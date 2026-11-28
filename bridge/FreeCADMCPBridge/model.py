@@ -1,0 +1,509 @@
+"""Phase 2 model.* operations: model.create, model.inspect, model.list.
+
+The MCP server compiles a FeatureSpec into a payload (validated, feasibility-checked,
+selectors resolved semantically). This module only *executes* that payload with
+PartDesign objects, then validates the resulting B-Rep.
+"""
+from __future__ import annotations
+
+import FreeCAD  # type: ignore
+import Part  # type: ignore
+import Sketcher  # type: ignore
+
+App = FreeCAD  # FreeCAD exposes Vector/Rotation/Placement through the App alias
+
+from .inspect_utils import build_tree, object_summary, parameters, shape_summary
+from .protocol import NOT_FOUND, OPERATION_FAILED, UNSUPPORTED, ProtocolError
+from .registry import method
+
+_PLANES = ("XY", "XZ", "YZ")
+
+
+# --------------------------------------------------------------------------- helpers
+def _unique_name(doc, base: str) -> str:
+    name = base or "Object"
+    index = 1
+    while doc.getObject(name) is not None:
+        index += 1
+        name = f"{base}{index:03d}"
+    return name
+
+
+def _origin_plane(body, plane: str):
+    origin = getattr(body, "Origin", None)
+    features = list(getattr(origin, "OriginFeatures", []) or []) if origin is not None else []
+    for feature in features:
+        if str(getattr(feature, "Role", "") or "") == f"{plane}_Plane":
+            return feature
+    for feature in features:
+        name = str(getattr(feature, "Name", "") or "")
+        if name.upper().startswith(plane.upper()):
+            return feature
+    return None
+
+
+def _add_curve(sketch, curve) -> int:
+    before = int(sketch.GeometryCount)
+    sketch.addGeometry(curve, False)
+    if int(sketch.GeometryCount) != before + 1:
+        raise ProtocolError(OPERATION_FAILED, "Sketcher rejected a geometry primitive")
+    return before
+
+
+def _add_geometry(sketch, geometry) -> None:
+    for item in geometry:
+        kind = item.get("kind")
+        center = item.get("center") or [0.0, 0.0]
+        cx, cy = float(center[0]), float(center[1])
+        if kind == "circle":
+            curve = Part.Circle(
+                App.Vector(cx, cy, 0.0), App.Vector(0.0, 0.0, 1.0), float(item["radius"])
+            )
+            _add_curve(sketch, curve)
+        elif kind == "rectangle":
+            half_w = float(item["width"]) / 2.0
+            half_h = float(item["height"]) / 2.0
+            corners = [
+                (cx - half_w, cy - half_h),
+                (cx + half_w, cy - half_h),
+                (cx + half_w, cy + half_h),
+                (cx - half_w, cy + half_h),
+            ]
+            indices = []
+            for index in range(4):
+                start = corners[index]
+                end = corners[(index + 1) % 4]
+                segment = Part.LineSegment(
+                    App.Vector(start[0], start[1], 0.0), App.Vector(end[0], end[1], 0.0)
+                )
+                indices.append(_add_curve(sketch, segment))
+            for index in range(4):
+                sketch.addConstraint(
+                    Sketcher.Constraint("Coincident", indices[index], 2, indices[(index + 1) % 4], 1)
+                )
+        else:
+            raise ProtocolError(UNSUPPORTED, f"Unsupported sketch primitive: {kind}")
+
+
+def _add_sketch(doc, body, spec: dict):
+    plane = str(spec.get("plane") or "XY").upper()
+    if plane not in _PLANES:
+        raise ProtocolError(UNSUPPORTED, f"Unsupported sketch plane: {plane}")
+    sketch = doc.addObject("Sketcher::SketchObject", _unique_name(doc, str(spec["name"])))
+    body.addObject(sketch)
+    plane_object = _origin_plane(body, plane)
+    if plane_object is None:
+        raise ProtocolError(
+            UNSUPPORTED,
+            f"Body origin plane {plane}_Plane is not available; cannot attach sketch {sketch.Name}.",
+        )
+    sketch.AttachmentSupport = [(plane_object, "")]
+    sketch.MapMode = "FlatFace"
+    _add_geometry(sketch, spec.get("geometry") or [])
+    return sketch
+
+
+def _add_pad(doc, body, sketch, operation: dict):
+    pad = doc.addObject("PartDesign::Pad", _unique_name(doc, f"{sketch.Name}_Pad"))
+    body.addObject(pad)
+    pad.Profile = sketch
+    pad.Type = "Length"
+    pad.Length = float(operation["length"])
+    pad.Midplane = bool(operation.get("symmetric", False))
+    pad.Reversed = bool(operation.get("reverse", False))
+    return pad
+
+
+def _add_pocket(doc, body, sketch, operation: dict):
+    pocket = doc.addObject("PartDesign::Pocket", _unique_name(doc, f"{sketch.Name}_Pocket"))
+    body.addObject(pocket)
+    pocket.Profile = sketch
+    if bool(operation.get("through_all", False)):
+        pocket.Type = "ThroughAll"
+        pocket.Midplane = True
+    else:
+        pocket.Type = "Length"
+        pocket.Length = float(operation["depth"])
+        pocket.Midplane = bool(operation.get("symmetric", False))
+    pocket.Reversed = bool(operation.get("reverse", False))
+    return pocket
+
+
+def _is_vertical(edge) -> bool:
+    try:
+        curve = edge.Curve
+        if type(curve).__name__ == "Line":
+            direction = curve.Direction
+            return abs(direction.z) > 0.999 and abs(direction.x) < 1e-6 and abs(direction.y) < 1e-6
+    except Exception:
+        pass
+    try:
+        points = [vertex.Point for vertex in edge.Vertexes]
+        if len(points) < 2:
+            return False
+        first, last = points[0], points[-1]
+        return (
+            abs(first.x - last.x) < 1e-6
+            and abs(first.y - last.y) < 1e-6
+            and abs(first.z - last.z) > 1e-6
+        )
+    except Exception:
+        return False
+
+
+def _edge_center(edge):
+    try:
+        return edge.CenterOfMass
+    except Exception:
+        return None
+
+
+def _select_edges(shape, selector: str, profile_box) -> list[str]:
+    """Resolve an edge selector against the current tip shape."""
+    names: list[str] = []
+    for index, edge in enumerate(shape.Edges, start=1):
+        if not _is_vertical(edge):
+            continue
+        if selector == "all_vertical_edges_of_hole":
+            center = _edge_center(edge)
+            if center is None or profile_box is None:
+                continue
+            if not (
+                profile_box[0] + 1e-6 < center.x < profile_box[1] - 1e-6
+                and profile_box[2] + 1e-6 < center.y < profile_box[3] - 1e-6
+            ):
+                continue
+        elif selector != "all_vertical_edges":
+            raise ProtocolError(UNSUPPORTED, f"Unsupported edge selector: {selector}")
+        names.append(f"Edge{index}")
+    return names
+
+
+def _add_dressup(doc, body, tip, operation: dict, edge_names: list[str]):
+    kind = operation["op"]
+    type_id = "PartDesign::Fillet" if kind == "fillet" else "PartDesign::Chamfer"
+    obj = doc.addObject(type_id, _unique_name(doc, f"{tip.Name}_{kind.title()}"))
+    body.addObject(obj)
+    obj.Base = (tip, edge_names)
+    if kind == "fillet":
+        obj.Radius = float(operation["radius"])
+    else:
+        obj.Size = float(operation["size"])
+    return obj
+
+
+def _profile_box(payload: dict):
+    """Bounding box (xmin, xmax, ymin, ymax) of the base pad sketch geometry."""
+    first_pad = next((op for op in payload.get("operations", []) if op.get("op") == "pad"), None)
+    if first_pad is None:
+        return None
+    sketch = next((item for item in payload.get("sketches", []) if item["name"] == first_pad["sketch"]), None)
+    if sketch is None:
+        return None
+    boxes = []
+    for item in sketch.get("geometry", []):
+        center = item.get("center") or [0.0, 0.0]
+        cx, cy = float(center[0]), float(center[1])
+        if item.get("kind") == "circle":
+            radius = float(item["radius"])
+            boxes.append((cx - radius, cx + radius, cy - radius, cy + radius))
+        elif item.get("kind") == "rectangle":
+            half_w = float(item["width"]) / 2.0
+            half_h = float(item["height"]) / 2.0
+            boxes.append((cx - half_w, cx + half_w, cy - half_h, cy + half_h))
+    if not boxes:
+        return None
+    return (
+        min(box[0] for box in boxes),
+        max(box[1] for box in boxes),
+        min(box[2] for box in boxes),
+        max(box[3] for box in boxes),
+    )
+
+
+def _document(name=None, create_name=None):
+    if name:
+        doc = FreeCAD.getDocument(name)
+        if doc is None:
+            raise ProtocolError(NOT_FOUND, f"Document not found: {name}")
+        return doc, False
+    doc = FreeCAD.ActiveDocument
+    if doc is not None:
+        return doc, False
+    return FreeCAD.newDocument(create_name or "Model"), True
+
+
+_ROLES = {
+    "PartDesign::Body": "body",
+    "Sketcher::SketchObject": "sketch",
+    "PartDesign::Pad": "pad",
+    "PartDesign::Pocket": "pocket",
+    "PartDesign::Fillet": "fillet",
+    "PartDesign::Chamfer": "chamfer",
+}
+
+
+def _role(obj) -> str:
+    return _ROLES.get(obj.TypeId, "feature")
+
+
+def _is_helper(obj) -> bool:
+    type_id = obj.TypeId
+    return type_id.startswith("App::Origin") or type_id in ("App::Line", "App::Plane", "App::Point")
+
+
+def _belongs_to(obj, root) -> bool:
+    try:
+        parent = obj.getParentGroup()
+        if parent is not None and parent.Name == root.Name:
+            return True
+    except Exception:
+        pass
+    try:
+        return any(item.Name == root.Name for item in (getattr(obj, "InList", None) or []))
+    except Exception:
+        return False
+
+
+def _model_objects(doc, root):
+    if root is None:
+        return []
+    candidates = []
+    try:
+        candidates.extend(list(getattr(root, "Group", []) or []))
+    except Exception:
+        pass
+    seen = {obj.Name for obj in candidates}
+    for obj in doc.Objects:
+        if obj.Name in seen or obj is root:
+            continue
+        if _belongs_to(obj, root):
+            candidates.append(obj)
+            seen.add(obj.Name)
+    if root not in candidates:
+        candidates.insert(0, root)
+    seen = set()
+    result = []
+    for obj in candidates:
+        if obj.Name in seen or _is_helper(obj):
+            continue
+        seen.add(obj.Name)
+        result.append(obj)
+    return result
+
+
+def _selectors_for(doc, root, shape) -> list[str]:
+    sketches: list[str] = []
+    holes: set[str] = set()
+    for obj in _model_objects(doc, root):
+        if obj.TypeId == "Sketcher::SketchObject":
+            sketches.append(obj.Name)
+        elif obj.TypeId == "PartDesign::Pocket":
+            profile = getattr(obj, "Profile", None)
+            if isinstance(profile, tuple):  # PropertyLinkSub reads back as (object, subelements)
+                profile = profile[0] if profile else None
+            name = getattr(profile, "Name", None)
+            if name:
+                holes.add(name)
+    selectors = [f"sketch:{name}" for name in sketches]
+    try:
+        has_faces = shape is not None and not shape.isNull() and len(shape.Faces) > 0
+    except Exception:
+        has_faces = False
+    if has_faces:
+        selectors.extend(["topmost_planar_face", "bottom_planar_face", "face:normal=+Z,largest"])
+        selectors.append("all_vertical_edges")
+    selectors.extend(f"hole:{name}:inner_cylindrical" for name in sorted(holes))
+    if holes:
+        selectors.append("all_vertical_edges_of_hole")
+    return selectors
+
+
+def _find_model(doc, name):
+    if name:
+        obj = doc.getObject(name)
+        if obj is None:
+            raise ProtocolError(NOT_FOUND, f"Object not found: {name}")
+        return obj
+    for obj in doc.Objects:
+        if obj.TypeId == "PartDesign::Body":
+            return obj
+    for obj in doc.Objects:
+        shape = getattr(obj, "Shape", None)
+        if shape is not None and not shape.isNull():
+            return obj
+    raise ProtocolError(NOT_FOUND, f"Document {doc.Name} has no model object yet; call model_create first.")
+
+
+@method("model.create")
+def create_model(ctx, params):
+    payload = params.get("payload") or params
+    name = str(payload.get("name") or "Model")
+    doc, document_created = _document(payload.get("document"), name)
+
+    created: list[str] = []
+    warnings: list[str] = []
+    if document_created:
+        created.append(f"document:{doc.Name}")
+
+    body = doc.addObject("PartDesign::Body", _unique_name(doc, name))
+    created.append(body.Name)
+    # A Body creates its Origin (and the XY/XZ/YZ planes) on first execute; the sketches
+    # below attach to those plane objects, so recompute right away.
+    doc.recompute()
+    if _origin_plane(body, "XY") is None:
+        doc.recompute()
+
+    sketches = {}
+    for sketch_spec in payload.get("sketches") or []:
+        sketch = _add_sketch(doc, body, sketch_spec)
+        sketches[str(sketch_spec["name"])] = sketch
+        created.append(sketch.Name)
+
+    profile_box = _profile_box(payload)
+    tip = None
+    features: list[str] = []
+    for operation in payload.get("operations") or []:
+        op = operation["op"]
+        if op == "pad":
+            tip = _add_pad(doc, body, sketches[operation["sketch"]], operation)
+        elif op == "pocket":
+            tip = _add_pocket(doc, body, sketches[operation["sketch"]], operation)
+        elif op in {"fillet", "chamfer"}:
+            if tip is None:
+                raise ProtocolError(OPERATION_FAILED, f"{op} requires a preceding pad or pocket")
+            doc.recompute()
+            shape = getattr(tip, "Shape", None)
+            edge_names = _select_edges(shape, operation["edges"], profile_box) if shape is not None else []
+            if not edge_names:
+                raise ProtocolError(
+                    OPERATION_FAILED,
+                    f"Edge selector '{operation['edges']}' matched no edge on {tip.Name}.",
+                    {
+                        "selector": operation["edges"],
+                        "available_selectors": ["all_vertical_edges", "all_vertical_edges_of_hole"],
+                    },
+                )
+            tip = _add_dressup(doc, body, tip, operation, edge_names)
+        else:
+            raise ProtocolError(UNSUPPORTED, f"Unsupported operation: {op}")
+        features.append(tip.Name)
+        created.append(tip.Name)
+
+    try:
+        if tip is not None:
+            body.Tip = tip
+    except Exception:
+        pass
+    doc.recompute()
+
+    shape = getattr(tip, "Shape", None) if tip is not None else getattr(body, "Shape", None)
+    summary = shape_summary(shape)
+    if not summary.get("valid"):
+        raise ProtocolError(
+            OPERATION_FAILED,
+            f"The compiled part {body.Name} is not a valid B-Rep.",
+            {"document": doc.Name, "object": body.Name, "shape": summary, "objects_created": created},
+        )
+
+    return {
+        "ok": True,
+        "document": {
+            "name": doc.Name,
+            "label": doc.Label,
+            "created": document_created,
+            "active": (FreeCAD.ActiveDocument.Name if FreeCAD.ActiveDocument else None),
+        },
+        "object": {
+            "name": body.Name,
+            "label": body.Label,
+            "type": body.TypeId,
+            "tip": tip.Name if tip is not None else None,
+        },
+        "shape": summary,
+        "valid": True,
+        "sketches": [sketch.Name for sketch in sketches.values()],
+        "features": features,
+        "selectors": _selectors_for(doc, body, shape),
+        "warnings": warnings,
+        "objects_created": created,
+        "objects_modified": [],
+    }
+
+
+@method("model.inspect")
+def inspect_model(ctx, params):
+    doc, _created = _document(params.get("document"))
+    include_shape = bool(params.get("include_shape", True))
+    target = _find_model(doc, params.get("object"))
+    shape = getattr(target, "Shape", None)
+
+    model: dict = {
+        "name": target.Name,
+        "label": target.Label,
+        "type": target.TypeId,
+        "role": _role(target),
+    }
+    if include_shape:
+        model["shape"] = shape_summary(shape)
+    else:
+        try:
+            model["has_shape"] = shape is not None and not shape.isNull()
+        except Exception:
+            model["has_shape"] = False
+    model["features"] = [
+        {
+            "name": obj.Name,
+            "label": obj.Label,
+            "type": obj.TypeId,
+            "role": _role(obj),
+            "parameters": parameters(obj),
+        }
+        for obj in _model_objects(doc, target)
+        if obj is not target
+    ]
+    model["selectors"] = _selectors_for(doc, target, shape)
+
+    warnings: list[str] = []
+    if include_shape and not (model.get("shape") or {}).get("valid"):
+        warnings.append(f"invalid_shape:{target.Name}")
+
+    return {
+        "ok": True,
+        "document": {
+            "name": doc.Name,
+            "label": doc.Label,
+            "active": (FreeCAD.ActiveDocument.Name if FreeCAD.ActiveDocument else None),
+            "object_count": len(doc.Objects),
+        },
+        "model": model,
+        "warnings": warnings,
+        "objects_created": [],
+        "objects_modified": [],
+    }
+
+
+@method("model.list")
+def list_models(ctx, params):
+    doc, _created = _document(params.get("document"))
+    include_shape = bool(params.get("include_shape", False))
+    objects = []
+    for obj in doc.Objects:
+        item = object_summary(obj, include_shape)
+        item["role"] = _role(obj)
+        objects.append(item)
+    active = FreeCAD.ActiveDocument.Name if FreeCAD.ActiveDocument else None
+    return {
+        "ok": True,
+        "document": {
+            "name": doc.Name,
+            "label": doc.Label,
+            "active": doc.Name == active,
+            "object_count": len(doc.Objects),
+        },
+        "objects": objects,
+        "tree": build_tree(doc, objects),
+        "active": active,
+        "objects_created": [],
+        "objects_modified": [],
+    }

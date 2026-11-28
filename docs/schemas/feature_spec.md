@@ -1,7 +1,12 @@
 # FeatureSpec — 声明式特征建模 Schema
 
-> 状态：Phase 1 发布 Schema 与文档；编译器在 Phase 2 实现。
+> 状态：**Phase 2 已实现**（prismatic 编译器 + `model_create` / `model_inspect` / `model_list`）。
+> 机器可读 schema：`docs/schemas/feature_spec.json`（打包副本 `resources_data/feature_spec.json`）。
 > MCP Resource：`schema://feature`
+>
+> Phase 2 在 Phase 1 schema 上新增 `sketches` 数组（`name` / `plane` / `geometry` / `constraints`），
+> 使 `operations[].sketch` 可以通过 `sketch:<name>` 解析到具体草图。下面 §2 保留基础字段的说明，
+> 完整定义以 `docs/schemas/feature_spec.json` 为准。
 
 ## 1. 目标
 
@@ -149,6 +154,19 @@ Phase 2 的编译器负责把选择器解析为当前拓扑上的实际对象；
   "type": "prismatic",
   "parameters": {"length": 100, "width": 60, "height": 12},
   "base_plane": "XY",
+  "sketches": [
+    {
+      "name": "base_profile",
+      "plane": "XY",
+      "geometry": [{"kind": "rectangle", "center": [0, 0], "width": 100, "height": 60}]
+    },
+    {
+      "name": "center_hole",
+      "plane": "XY",
+      "geometry": [{"kind": "circle", "center": [0, 0], "radius": 4.25}],
+      "constraints": [{"kind": "diameter", "geometry": 0, "value": 8.5}]
+    }
+  ],
   "operations": [
     {"op": "pad", "sketch": "sketch:base_profile", "length": 12},
     {"op": "pocket", "sketch": "sketch:center_hole", "depth": 12, "through_all": true}
@@ -157,4 +175,20 @@ Phase 2 的编译器负责把选择器解析为当前拓扑上的实际对象；
 }
 ```
 
-Phase 1 只发布该 Schema，不执行上述编译；Phase 2 的验收将以这个示例为基准。
+该示例是 Phase 2 验收基准（`scripts/acceptance_phase2.py`）：结果应为一个有效实体，
+bbox = 100 × 60 × 12 mm，体积 ≈ 71319 mm³（= 72000 − π·4.25²·12）。
+
+## 6. Phase 2 编译支持矩阵
+
+| 项 | Phase 2 行为 |
+|---|---|
+| `type` | 只编译 `prismatic`；其他类型 schema 合法但返回 `UNSUPPORTED_TYPE` |
+| `base_plane` | 只接受 `"XY"` / `"XZ"` / `"YZ"`；`{origin, normal}` 返回 `UNSUPPORTED_PLANE` |
+| `sketch.geometry` | `circle`（center/radius）与 `rectangle`（center/width/height），center 缺省 `[0,0]` |
+| `sketch.constraints` | `diameter`/`radius`/`width`/`height` 作为**校验**约束（必须与几何一致，否则 `CONSTRAINT_MISMATCH`）；`horizontal`/`vertical`/`coincident`/`equal`/`distance_*` 目前仅作声明，不驱动求解器 |
+| `operations` | 第一个操作必须是 `pad`；`pocket` 支持 `through_all`；`fillet`/`chamfer` 只接受边选择器 |
+| 边选择器 | `all_vertical_edges`、`all_vertical_edges_of_hole`（其余返回 `SELECTOR_WRONG_TYPE`） |
+| 可行性错误码 | `BASE_OPERATION`、`POCKET_TOO_DEEP`、`HOLE_OUTSIDE_PROFILE`、`HOLE_SPANS_PROFILE`、`FILLET_TOO_LARGE`、`CHAMFER_TOO_LARGE`、`CONSTRAINT_MISMATCH` |
+
+Bridge 端的 `model.create` 只执行编译器产出的 payload（`sketches` + `operations` + `parameters`），
+不再接受裸拓扑索引；`model.inspect` 返回的 `selectors` 字段列出当前零件可继续使用的语义选择器。
