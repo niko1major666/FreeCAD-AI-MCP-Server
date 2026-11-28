@@ -1,6 +1,6 @@
 # FreeCAD AI 操作层 MCP Server
 
-> **Phase 8：自然语言可用性（Prompts / Resources / 错误指南）**。已覆盖桥接/只读、prismatic/revolved/boolean 建模、model_modify、placement + native 装配、TechDraw 出图、示例与一键启动；MCP Prompts 与错误码 Resource 让客户端可直接进入自然语言工作流。
+> **Phase 9：建模深度（lofted / 多孔 / 链式 boolean）**。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图、Prompts/Resources、示例与一键启动。
 
 ## 1. 架构
 
@@ -31,7 +31,7 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `bridge_status` | 返回 pid、文档数、活动文档、队列深度、后端 |
 | `document_list` | 列出文档（名称、标签、文件、活动、对象数） |
 | `document_inspect` | 返回对象树、对象摘要、形状有效性、拓扑计数、紧凑参数 |
-| `model_create` | 编译 FeatureSpec（prismatic / revolved / boolean）并构建特征/布尔对象；`reuse=true` 复用同名 Body |
+| `model_create` | 编译 FeatureSpec（prismatic / revolved / lofted / boolean）并构建特征/布尔对象；`reuse=true` 复用同名 Body |
 | `model_modify` | 对已存 FeatureSpec 做增量 patch（参数/草图/操作）并在原 Body 上重建 |
 | `model_inspect` | 返回零件特征树、形状、拓扑计数、可复用语义选择器与 `feature_spec` |
 | `model_list` | 列出文档中的 Body/Sketch/Part 特征与角色 |
@@ -62,7 +62,7 @@ Phase 6 的 `model_modify` 保留 Body Name/Placement，便于装配/出图引�
 | `schema://drawing` | `DrawingSpec` Schema（Phase 4 已实现） |
 | `docs://error-codes` | 错误码 → 修复指南（`docs/ERRORS.md`） |
 | `examples://readme` | 三条建模/装配/出图 + 增量修改示例 |
-| `examples://specs` | 示例 JSON 规格（plate/riser/assembly/drawing/bushing/boolean_fuse） |
+| `examples://specs` | 示例 JSON 规格（plate/riser/assembly/drawing/bushing/boolean_fuse/loft/plate_two_holes） |
 
 ## 3.1 MCP Prompts
 
@@ -233,6 +233,16 @@ Phase 8（可用性）：
 `examples://readme` 与 `examples://specs`。预期最后一行 `PHASE_8_USABILITY_OK`。
 详见 `docs/PHASE_8_REPORT.md`。
 
+Phase 9（建模深度）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase9.py
+```
+
+验证 lofted 过渡体（体积 18666.67）、双孔板 `model_modify` 同步两孔、以及
+`fuse -> cut` 链式 boolean（最终体积 7875），并覆盖混合平面/前向引用负路径。预期最后一行
+`PHASE_9_ACCEPTANCE_OK`。详见 `docs/PHASE_9_REPORT.md`。
+
 ## 6. 仓库结构
 
 ```text
@@ -259,6 +269,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 6 | `model_modify` + PartDesign Body 复用 | 已完成 |
 | 7 | `FeatureSpec` revolved + boolean（fuse/common/cut） | 已完成 |
 | 8 | Prompts / Resources / 错误码 / 可用性 | 已完成 |
+| 9 | lofted / 多孔 / 链式 boolean | 已完成 |
 
 ## 8. 本机探测结论
 

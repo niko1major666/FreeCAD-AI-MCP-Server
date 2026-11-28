@@ -1,0 +1,24 @@
+{
+  "name": "transition",
+  "type": "lofted",
+  "parameters": {},
+  "base_plane": "XY",
+  "sketches": [
+    {
+      "name": "bottom",
+      "plane": "XY",
+      "offset": 0,
+      "geometry": [{"kind": "rectangle", "center": [0, 0], "width": 20, "height": 20}]
+    },
+    {
+      "name": "top",
+      "plane": "XY",
+      "offset": 20,
+      "geometry": [{"kind": "rectangle", "center": [0, 0], "width": 40, "height": 40}]
+    }
+  ],
+  "operations": [
+    {"op": "loft", "profile": "sketch:bottom", "sections": ["sketch:top"]}
+  ],
+  "output": "transition"
+}

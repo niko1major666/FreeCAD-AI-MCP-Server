@@ -2,8 +2,8 @@
 
 ## 1. Current state
 
-- Phase 1–8 complete; native fixed/plane assembly + prompts/resources enabled.
-- Tests: `python -m pytest` → **218 passed**.
+- Phase 1–9 complete; native fixed/plane assembly + prompts/resources + loft/boolean chains.
+- Tests: `python -m pytest` → **227 passed**.
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
 - Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including
@@ -25,6 +25,7 @@
 | 6 | `b7602da` | `46157916372` success |
 | 7 | `42973a2` | `46158490492` success |
 | 8 | `7a0f09e` | `46160063437` success |
+| 9 | pending | pending |
 
 ## 3. Phase artifacts
 
@@ -86,6 +87,13 @@
 - Acceptance: `scripts/acceptance_phase8.py` → `PHASE_8_USABILITY_OK`
 - Report: `docs/PHASE_8_REPORT.md`
 
+### Phase 9 — lofted / multi-hole / chained boolean
+- Schema/compiler: `docs/schemas/feature_spec.{md,json}` (`offset`, `loft`, boolean `name`/chains)
+- Bridge: `_add_loft`, chained `_create_boolean`, sketch offsets in `_add_sketch`
+- Examples: `examples/specs/loft.json`, `plate_two_holes.json`
+- Acceptance: `scripts/acceptance_phase9.py` → `PHASE_9_ACCEPTANCE_OK`
+- Report: `docs/PHASE_9_REPORT.md`
+
 ## 4. Decisions / limitations
 
 - Declarative Schema → compiler → bridge payload is the only main path; no arbitrary script execution.
@@ -93,8 +101,8 @@
 - `model_create` creates one PartDesign Body per call; multi-body reuse is future work.
 - `model_modify` rebuilds child features on the same Body; it preserves Name/Placement but is not
   transactional if the FreeCAD build stage fails.
-- `revolved` accepts one revolve; `boolean` accepts one fuse/common/cut. Boolean results are
-  `Part::*` features, not PartDesign Bodies, so they cannot be `model_modify` targets.
+- `revolved` accepts one revolve; `lofted` uses one same-plane loft with offset sections; boolean supports
+  ordered chains but results are `Part::*` features, not PartDesign Bodies, so they cannot be `model_modify` targets.
 - Native Assembly supports fixed/plane_coincident with offset=0; axial/distance native are not implemented.
 - TechDraw headless cannot project model edges; DXF alone is not a complete drawing.
 - PDF/SVG export uses `TechDrawGui` in GUI mode; headless returns `GUI_REQUIRED`.
@@ -102,5 +110,5 @@
 ## 5. Next actions
 
 1. Release engineering: wheel/sdist, CI matrix, versioning.
-2. Native axial/distance and auto-native pre-check.
-3. Richer dimensioning (hole diameter/radius, explicit dimension list) and multi-sheet drawings.
+2. Richer dimensioning (hole diameter/radius, explicit dimension list) and multi-sheet drawings.
+3. Native axial/distance and auto-native pre-check.

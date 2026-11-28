@@ -516,6 +516,17 @@ Body Name/Label/Placement 不变，因此 assembly/drawing 对 Body 的引用保
 - 编译期错误：`REVOLVE_*`、`BOOLEAN_SOURCES_INVALID`、`BOOLEAN_OPERATION_MISMATCH`、
   `TYPE_OPERATION_MISMATCH`；bridge 解析源对象失败返回 `NOT_FOUND`。
 
+### 4.21 `lofted` / 链式 boolean / 多孔
+
+- `type="lofted"`：sketch 带 `offset`（沿平面法向），bridge 创建 `PartDesign::AdditiveLoft`：
+  `Profile = sketch[profile]`，`Sections = [sketch[name] for name in sections]`，可选 `Ruled/Closed/Midplane`。
+  所有 section 必须同一 plane 且 offset 不同。
+- `type="boolean"` 支持多个操作：每个 fuse/common/cut 可带 `name` 作为结果对象名，后续操作可引用前面
+  的结果。bridge 按顺序创建 `Part::MultiFuse/MultiCommon/Cut`，最终对象是最后一个操作；引用未来结果
+  由编译器返回 `BOOLEAN_FORWARD_REFERENCE`。
+- 多孔：一个 pocket sketch 可包含多个 circle；`model_modify` 的 hole_diameter/radius 同步该 pocket
+  sketch 内全部 circle。
+
 ## 5. MCP 工具信封与命名映射
 
 MCP 工具不直接返回 bridge 的原始 payload，而是统一包一层：

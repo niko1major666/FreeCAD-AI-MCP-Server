@@ -75,4 +75,4 @@ def test_guidance_resources_are_readable():
     assert "自然语言" in examples[0].content
     specs = asyncio.run(mcp.read_resource("examples://specs"))
     payload = json.loads(specs[0].content)
-    assert {"plate", "assembly", "drawing", "bushing", "boolean_fuse"} <= set(payload)
+    assert {"plate", "assembly", "drawing", "bushing", "boolean_fuse", "loft", "plate_two_holes"} <= set(payload)

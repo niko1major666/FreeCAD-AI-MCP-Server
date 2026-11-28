@@ -33,13 +33,6 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def _circle_index(sketch: dict) -> int | None:
-    for index, item in enumerate(sketch.get("geometry") or []):
-        if item.get("kind") == "circle":
-            return index
-    return None
-
-
 def _first_with_kind(sketches: list[dict], kind: str) -> tuple[dict | None, int | None]:
     for sketch in sketches:
         for index, item in enumerate(sketch.get("geometry") or []):
@@ -125,16 +118,32 @@ def _sync_parameters(spec: dict, changed: set[str], explicit_sketches: set[str],
         radius = value / 2.0 if hole_key == "hole_diameter" else value
         if radius <= 0:
             raise CompileError(PATCH_INVALID, f"{hole_key} must be positive.", details={hole_key: value})
-        pocket = next((item for item in operations if item.get("op") == "pocket"), None)
-        target_name = pocket.get("sketch").split(":")[-1] if pocket and pocket.get("sketch") else None
-        target = next((item for item in sketches if item.get("name") == target_name), None)
-        if target is None:
-            target, _ = _first_with_kind(sketches, "circle")
-        if target is not None and target.get("name") not in explicit_sketches:
-            circle_index = _circle_index(target)
-            if circle_index is not None:
-                circle = target["geometry"][circle_index]
-                circle["radius"] = radius
+        pocket_names = {
+            operation.get("sketch", "").split(":")[-1]
+            for operation in operations
+            if operation.get("op") == "pocket" and operation.get("sketch")
+        }
+        targets = [sketch for sketch in sketches if sketch.get("name") in pocket_names]
+        if not targets:
+            fallback, _ = _first_with_kind(sketches, "circle")
+            if fallback is not None:
+                targets = [fallback]
+            else:
+                warnings.append("PATCH_NO_CIRCLE_SKETCH")
+        updated = 0
+        for target in targets:
+            if target.get("name") in explicit_sketches:
+                continue
+            indices = [
+                index
+                for index, item in enumerate(target.get("geometry") or [])
+                if item.get("kind") == "circle"
+            ]
+            if not indices:
+                warnings.append(f"PATCH_HOLE_SKETCH_HAS_NO_CIRCLE:{target.get('name')}")
+                continue
+            for circle_index in indices:
+                target["geometry"][circle_index]["radius"] = radius
                 constraints = target.setdefault("constraints", [])
                 for constraint in constraints:
                     if constraint.get("kind") == "diameter" and constraint.get("geometry") == circle_index:
@@ -147,10 +156,9 @@ def _sync_parameters(spec: dict, changed: set[str], explicit_sketches: set[str],
                     for constraint in constraints
                 ):
                     constraints.append({"kind": "diameter", "geometry": circle_index, "value": radius * 2.0})
-            else:
-                warnings.append("PATCH_HOLE_SKETCH_HAS_NO_CIRCLE")
-        elif target is None:
-            warnings.append("PATCH_NO_CIRCLE_SKETCH")
+                updated += 1
+        if updated == 0 and targets:
+            warnings.append("PATCH_HOLE_NOT_UPDATED")
     spec["sketches"] = sketches
     spec["operations"] = operations
     return warnings

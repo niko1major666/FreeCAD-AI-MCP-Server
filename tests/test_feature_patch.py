@@ -82,6 +82,21 @@ def test_hole_radius_patch_is_supported():
     assert result["sketches"][1]["geometry"][0]["radius"] == 6.0
 
 
+def test_hole_diameter_patch_updates_all_pocket_circles():
+    data = copy.deepcopy(SPEC)
+    data["sketches"][1]["geometry"].append(
+        {"kind": "circle", "center": [20, 0], "radius": 3}
+    )
+    data["sketches"][1]["constraints"].append(
+        {"kind": "diameter", "geometry": 1, "value": 6}
+    )
+    result, _ = apply_feature_patch(data, {"parameters": {"hole_diameter": 10}})
+    sketch = result["sketches"][1]
+    assert [item["radius"] for item in sketch["geometry"]] == [5.0, 5.0]
+    assert [item["value"] for item in sketch["constraints"]] == [10.0, 10.0]
+    compile_spec(result)
+
+
 def test_explicit_sketch_patch_wins_over_parameter_sync():
     result, _ = patched(
         {

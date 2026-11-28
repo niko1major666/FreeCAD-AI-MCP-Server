@@ -101,6 +101,12 @@ def _add_sketch(doc, body, spec: dict):
         )
     sketch.AttachmentSupport = [(plane_object, "")]
     sketch.MapMode = "FlatFace"
+    offset = float(spec.get("offset") or 0.0)
+    normal = {"XY": (0.0, 0.0, 1.0), "XZ": (0.0, 1.0, 0.0), "YZ": (1.0, 0.0, 0.0)}[plane]
+    sketch.AttachmentOffset = FreeCAD.Placement(
+        FreeCAD.Vector(normal[0] * offset, normal[1] * offset, normal[2] * offset),
+        FreeCAD.Rotation(),
+    )
     _add_geometry(sketch, spec.get("geometry") or [])
     return sketch
 
@@ -142,6 +148,17 @@ def _add_revolution(doc, body, sketch, operation: dict):
     revolution.Midplane = bool(operation.get("midplane", False))
     revolution.Reversed = bool(operation.get("reversed", False))
     return revolution
+
+
+def _add_loft(doc, body, sketches: dict, operation: dict):
+    loft = doc.addObject("PartDesign::AdditiveLoft", _unique_name(doc, "Loft"))
+    body.addObject(loft)
+    loft.Profile = sketches[operation["profile"]]
+    loft.Sections = [sketches[name] for name in operation["sections"]]
+    loft.Ruled = bool(operation.get("ruled", False))
+    loft.Closed = bool(operation.get("closed", False))
+    loft.Midplane = bool(operation.get("midplane", False))
+    return loft
 
 
 def _is_vertical(edge) -> bool:
@@ -427,6 +444,8 @@ def _build_features(doc, body, payload: dict):
             tip = _add_pocket(doc, body, sketches[operation["sketch"]], operation)
         elif op == "revolve":
             tip = _add_revolution(doc, body, sketches[operation["sketch"]], operation)
+        elif op == "loft":
+            tip = _add_loft(doc, body, sketches, operation)
         elif op in {"fillet", "chamfer"}:
             if tip is None:
                 raise ProtocolError(OPERATION_FAILED, f"{op} requires a preceding pad or pocket")
@@ -481,40 +500,60 @@ def _resolve_boolean_source(doc, name: str):
 
 def _create_boolean(doc, payload: dict, name: str, document_created: bool):
     operations = payload.get("operations") or []
-    if len(operations) != 1:
-        raise ProtocolError(INVALID_PARAMS, "boolean payload must contain exactly one operation.")
-    operation = operations[0]
-    op = str(operation.get("op") or "")
+    if not operations:
+        raise ProtocolError(INVALID_PARAMS, "boolean payload must contain at least one operation.")
     created: list[str] = []
     if document_created:
         created.append(f"document:{doc.Name}")
-    if op in {"fuse", "common"}:
-        objects = [_resolve_boolean_source(doc, item) for item in operation.get("objects") or []]
-        if len(objects) < 2:
-            raise ProtocolError(INVALID_PARAMS, f"boolean {op} requires at least two objects.")
-        type_id = "Part::MultiFuse" if op == "fuse" else "Part::MultiCommon"
-        result = doc.addObject(type_id, _unique_name(doc, name))
-        result.Shapes = objects
-        doc.recompute()
-        created.append(result.Name)
-    elif op == "cut":
-        base = _resolve_boolean_source(doc, operation.get("base"))
-        tools = [_resolve_boolean_source(doc, item) for item in operation.get("tools") or []]
-        if not tools:
-            raise ProtocolError(INVALID_PARAMS, "boolean cut requires at least one tool.")
-        current = base
-        for index, tool in enumerate(tools):
-            cut = doc.addObject(
-                "Part::Cut", _unique_name(doc, name if index == 0 else f"{name}_cut")
+    features: list[str] = []
+    result = None
+    for index, operation in enumerate(operations):
+        op = str(operation.get("op") or "")
+        result_name = str(operation.get("name") or (name if index == 0 else f"{name}_{index + 1}"))
+        if doc.getObject(result_name) is not None:
+            raise ProtocolError(
+                CONFLICT,
+                f"Boolean result name {result_name!r} already exists.",
+                suggestion="Use a unique operation name or a different FeatureSpec name.",
+                details={"name": result_name, "operation": op},
             )
-            cut.Base = current
-            cut.Tool = tool
+        if op in {"fuse", "common"}:
+            objects = [_resolve_boolean_source(doc, item) for item in operation.get("objects") or []]
+            if len(objects) < 2:
+                raise ProtocolError(INVALID_PARAMS, f"boolean {op} requires at least two objects.")
+            type_id = "Part::MultiFuse" if op == "fuse" else "Part::MultiCommon"
+            result = doc.addObject(type_id, result_name)
+            result.Shapes = objects
             doc.recompute()
-            created.append(cut.Name)
-            current = cut
-        result = current
-    else:
-        raise ProtocolError(INVALID_PARAMS, f"Unsupported boolean operation {op!r}.")
+            created.append(result.Name)
+        elif op == "cut":
+            base = _resolve_boolean_source(doc, operation.get("base"))
+            tools = [_resolve_boolean_source(doc, item) for item in operation.get("tools") or []]
+            if not tools:
+                raise ProtocolError(INVALID_PARAMS, "boolean cut requires at least one tool.")
+            current = base
+            for tool_index, tool in enumerate(tools):
+                cut_name = (
+                    result_name
+                    if tool_index == len(tools) - 1
+                    else f"{result_name}_step{tool_index + 1}"
+                )
+                if doc.getObject(cut_name) is not None:
+                    raise ProtocolError(
+                        CONFLICT,
+                        f"Boolean intermediate name {cut_name!r} already exists.",
+                        suggestion="Use a unique operation name or remove the stale object.",
+                    )
+                cut = doc.addObject("Part::Cut", cut_name)
+                cut.Base = current
+                cut.Tool = tool
+                doc.recompute()
+                created.append(cut.Name)
+                current = cut
+            result = current
+        else:
+            raise ProtocolError(INVALID_PARAMS, f"Unsupported boolean operation {op!r}.")
+        features.append(result.Name)
 
     shape = getattr(result, "Shape", None)
     summary = shape_summary(shape)
@@ -542,7 +581,7 @@ def _create_boolean(doc, payload: dict, name: str, document_created: bool):
         "shape": summary,
         "valid": True,
         "sketches": [],
-        "features": [result.Name],
+        "features": features,
         "selectors": _selectors_for(doc, result, shape),
         "warnings": [],
         "reused": False,
@@ -567,7 +606,7 @@ def create_model(ctx, params):
                 {"suggestion": "Call model_create with a new boolean name instead."},
             )
         return _create_boolean(doc, payload, name, document_created)
-    if spec_type not in {"prismatic", "revolved"}:
+    if spec_type not in {"prismatic", "revolved", "lofted"}:
         raise ProtocolError(UNSUPPORTED, f"Unsupported FeatureSpec type {spec_type!r}.")
 
     created: list[str] = []

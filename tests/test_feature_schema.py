@@ -122,7 +122,7 @@ def test_compile_rejects_undeclared_sketch():
 
 def test_compile_rejects_unimplemented_type():
     with pytest.raises(CompileError) as exc:
-        compile_spec(mutated(type="lofted"))
+        compile_spec(mutated(type="fillet"))
     assert exc.value.code == "UNSUPPORTED_TYPE"
 
 

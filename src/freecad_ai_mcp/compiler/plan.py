@@ -15,10 +15,14 @@ from .selectors import (
     resolve_selector,
 )
 
-SUPPORTED_TYPES = ("prismatic", "revolved", "boolean")
+SUPPORTED_TYPES = ("prismatic", "revolved", "boolean", "lofted")
 SUPPORTED_PLANES = ("XY", "XZ", "YZ")
 REVOLVE_AXES = ("V_Axis", "H_Axis", "N_Axis")
 BOOLEAN_OPS = ("fuse", "common", "cut")
+LOFT_ERROR_PLANES = "LOFT_PLANES_MISMATCH"
+LOFT_ERROR_DEGENERATE = "LOFT_DEGENERATE_SECTIONS"
+LOFT_ERROR_OPERATION = "LOFT_OPERATION_MISMATCH"
+BOOLEAN_FORWARD_REFERENCE = "BOOLEAN_FORWARD_REFERENCE"
 
 
 class CompileError(ValueError):
@@ -71,6 +75,7 @@ class Plan:
                 {
                     "name": sketch["name"],
                     "plane": sketch["plane"],
+                    "offset": sketch.get("offset", 0.0),
                     "geometry": sketch["geometry"],
                     "constraints": sketch.get("constraints") or [],
                 }
@@ -126,6 +131,7 @@ def _normalise_sketches(spec: dict, base_plane: str) -> list[dict]:
             {
                 "name": name,
                 "plane": raw.get("plane") or base_plane,
+                "offset": float(raw.get("offset") or 0.0),
                 "geometry": geometry,
                 "constraints": list(raw.get("constraints") or []),
             }
@@ -226,6 +232,18 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
                     details={"available_selectors": [f"sketch:{item}" for item in sorted(declared)]},
                 )
             operations.append(dict(raw))
+        elif op == "loft":
+            references = [raw.get("profile")] + list(raw.get("sections") or [])
+            for reference in references:
+                name = _sketch_name(str(reference or ""))
+                if name not in declared:
+                    raise CompileError(
+                        "SELECTOR_NOT_FOUND",
+                        f"operations[{index}] references sketch {name!r}, which is not declared.",
+                        hint="Add it to FeatureSpec.sketches; each sketch carries its own 2D geometry.",
+                        details={"available_selectors": [f"sketch:{item}" for item in sorted(declared)]},
+                    )
+            operations.append(dict(raw))
         else:
             operations.append(dict(raw))
 
@@ -284,6 +302,27 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
                     "reversed": bool(operation.get("reversed", False)),
                 }
             )
+        elif op == "loft":
+            profile = _sketch_name(operation["profile"])
+            raw_sections = operation.get("sections") or []
+            sections = [_sketch_name(str(item)) for item in raw_sections]
+            if profile in sections or len(set(sections)) != len(sections) or not sections:
+                raise CompileError(
+                    "LOFT_SECTIONS_INVALID",
+                    f"operations[{index}] loft needs distinct sections and a separate profile.",
+                    details={"profile": profile, "sections": sections},
+                )
+            selectors.extend([f"sketch:{profile}", *[f"sketch:{name}" for name in sections]])
+            normalised.append(
+                {
+                    "op": "loft",
+                    "profile": profile,
+                    "sections": sections,
+                    "ruled": bool(operation.get("ruled", False)),
+                    "closed": bool(operation.get("closed", False)),
+                    "midplane": bool(operation.get("midplane", False)),
+                }
+            )
         elif op in BOOLEAN_OPS:
             if op in {"fuse", "common"}:
                 raw_objects = operation.get("objects")
@@ -299,7 +338,10 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
                         f"operations[{index}] has empty or duplicate object references.",
                         details={"objects": objects},
                     )
-                normalised.append({"op": op, "objects": objects})
+                entry = {"op": op, "objects": objects}
+                if operation.get("name"):
+                    entry["name"] = str(operation["name"])
+                normalised.append(entry)
             else:
                 base = str(operation.get("base") or "").strip()
                 raw_tools = operation.get("tools")
@@ -321,7 +363,10 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
                         f"operations[{index}] base {base!r} cannot also be a tool.",
                         details={"base": base, "tools": tools},
                     )
-                normalised.append({"op": "cut", "base": base, "tools": tools})
+                entry = {"op": "cut", "base": base, "tools": tools}
+                if operation.get("name"):
+                    entry["name"] = str(operation["name"])
+                normalised.append(entry)
         else:  # pragma: no cover - schema guards this
             raise CompileError("UNSUPPORTED_OPERATION", f"operations[{index}] has unknown op {op!r}.")
 
@@ -330,12 +375,16 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
     spec_type = str(spec["type"])
 
     if spec_type == "prismatic":
-        unexpected = [operation["op"] for operation in normalised if operation["op"] in {"revolve", *BOOLEAN_OPS}]
+        unexpected = [
+            operation["op"]
+            for operation in normalised
+            if operation["op"] in {"revolve", "loft", *BOOLEAN_OPS}
+        ]
         if unexpected:
             raise CompileError(
                 "TYPE_OPERATION_MISMATCH",
                 f"prismatic FeatureSpec cannot use operations: {', '.join(unexpected)}.",
-                hint="Use type='revolved' for revolve or type='boolean' for fuse/common/cut.",
+                hint="Use type='revolved' for revolve, 'lofted' for loft, 'boolean' for fuse/common/cut.",
             )
         checks = feasibility.check_plan(
             parameters=parameters, sketches=sketches, operations=normalised, roles=roles
@@ -366,14 +415,70 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
                     "N_Axis revolves a planar profile around its normal; verify the resulting solid.",
                 )
             )
+    elif spec_type == "lofted":
+        if len(normalised) != 1 or normalised[0]["op"] != "loft":
+            raise CompileError(
+                LOFT_ERROR_OPERATION,
+                "lofted FeatureSpec must contain exactly one loft operation.",
+                hint="Provide sketches[] plus operations[{op:'loft', profile:'sketch:<name>', sections:[...]}].",
+                details={"operations": [operation["op"] for operation in normalised]},
+            )
+        operation = normalised[0]
+        names = [operation["profile"], *operation["sections"]]
+        referenced = [item for item in sketches if item["name"] in names]
+        planes = {item["plane"] for item in referenced}
+        if len(planes) > 1:
+            raise CompileError(
+                LOFT_ERROR_PLANES,
+                "Loft sections must use the same sketch plane; offsets provide the spacing.",
+                details={"planes": sorted(planes), "sketches": names},
+            )
+        offsets = [item["offset"] for item in referenced]
+        if len(set(offsets)) != len(offsets):
+            raise CompileError(
+                LOFT_ERROR_DEGENERATE,
+                "Loft sections must have distinct offsets along the plane normal.",
+                details={"offsets": offsets},
+            )
+        if operation["closed"] and len(referenced) < 3:
+            raise CompileError(
+                "LOFT_SECTIONS_INVALID",
+                "closed loft requires at least three sections (profile + 2 sections).",
+                details={"sections": names},
+            )
     elif spec_type == "boolean":
-        if len(normalised) != 1 or normalised[0]["op"] not in BOOLEAN_OPS:
+        if not normalised or any(operation["op"] not in BOOLEAN_OPS for operation in normalised):
             raise CompileError(
                 "BOOLEAN_OPERATION_MISMATCH",
-                "boolean FeatureSpec must contain exactly one fuse/common/cut operation.",
+                "boolean FeatureSpec must contain only fuse/common/cut operations.",
                 hint="Provide operations[{op:'fuse'|'common', objects:[...]}] or cut base/tools.",
                 details={"operations": [operation["op"] for operation in normalised]},
             )
+        result_names = [operation.get("name") for operation in normalised if operation.get("name")]
+        if len(set(result_names)) != len(result_names):
+            raise CompileError(
+                "BOOLEAN_SOURCES_INVALID",
+                "boolean result names must be unique.",
+                details={"names": result_names},
+            )
+        for index, operation in enumerate(normalised):
+            references = (
+                list(operation.get("objects") or [])
+                if operation["op"] in {"fuse", "common"}
+                else [operation["base"], *operation["tools"]]
+            )
+            future_names = {
+                item.get("name")
+                for item in normalised[index + 1 :]
+                if item.get("name")
+            }
+            forward = [reference for reference in references if reference in future_names]
+            if forward:
+                raise CompileError(
+                    BOOLEAN_FORWARD_REFERENCE,
+                    f"operations[{index}] references a later boolean result: {', '.join(forward)}.",
+                    hint="Order boolean operations so each source is created before it is used.",
+                )
         if sketches:
             checks.append(
                 feasibility.warning(
@@ -383,6 +488,10 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
             )
 
     used = {operation["sketch"] for operation in normalised if "sketch" in operation}
+    for operation in normalised:
+        if operation["op"] == "loft":
+            used.add(operation["profile"])
+            used.update(operation["sections"])
     if spec_type != "boolean":
         for name in sorted(declared - used):
             checks.append(

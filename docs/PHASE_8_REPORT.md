@@ -5,7 +5,7 @@
 Phase 8 完成：MCP Server 现在提供 5 个自然语言 Prompt、错误码 Resource、示例 Resource，
 并通过真实 MCP stdio 验证。客户端可以不靠猜字段，从 Prompt/Resource 进入建模→修改→装配→出图流程。
 
-- 测试：`python -m pytest` → **218 passed**
+- 测试：`python -m pytest` → **227 passed**
 - 可用性验收：`scripts/acceptance_phase8.py` → `PHASE_8_USABILITY_OK`（无需 FreeCAD）
 - 文档：`docs/ERRORS.md`、`examples/README.md`、`docs/PHASE_8_REPORT.md`
 

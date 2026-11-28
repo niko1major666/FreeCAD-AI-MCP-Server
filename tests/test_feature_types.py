@@ -117,16 +117,105 @@ def test_boolean_sources_are_validated():
     )
 
 
+def loft_spec(**overrides):
+    data = {
+        "name": "transition",
+        "type": "lofted",
+        "parameters": {},
+        "base_plane": "XY",
+        "sketches": [
+            {
+                "name": "bottom",
+                "plane": "XY",
+                "offset": 0,
+                "geometry": [{"kind": "rectangle", "center": [0, 0], "width": 20, "height": 20}],
+            },
+            {
+                "name": "top",
+                "plane": "XY",
+                "offset": 20,
+                "geometry": [{"kind": "rectangle", "center": [0, 0], "width": 40, "height": 40}],
+            },
+        ],
+        "operations": [
+            {"op": "loft", "profile": "sketch:bottom", "sections": ["sketch:top"]}
+        ],
+        "output": "transition",
+    }
+    data.update(overrides)
+    return data
+
+
+def test_boolean_chained_operations_compile():
+    plan = compile_spec(
+        boolean_spec(
+            operations=[
+                {"op": "fuse", "name": "merged", "objects": ["a", "b"]},
+                {"op": "cut", "name": "final", "base": "merged", "tools": ["c"]},
+            ]
+        )
+    )
+    assert plan.type == "boolean"
+    assert [operation["name"] for operation in plan.operations] == ["merged", "final"]
+    assert plan.operations[1]["base"] == "merged"
+
+
 def test_boolean_operation_mismatch():
     expect_error(
         boolean_spec(
-            operations=[
-                {"op": "fuse", "objects": ["a", "b"]},
-                {"op": "common", "objects": ["a", "b"]},
-            ]
+            operations=[{"op": "pad", "sketch": "sketch:profile", "length": 1}],
+            sketches=[
+                {
+                    "name": "profile",
+                    "plane": "XY",
+                    "geometry": [{"kind": "rectangle", "center": [0, 0], "width": 10, "height": 10}],
+                }
+            ],
         ),
         "BOOLEAN_OPERATION_MISMATCH",
     )
+
+
+def test_boolean_forward_reference_is_rejected():
+    expect_error(
+        boolean_spec(
+            operations=[
+                {"op": "cut", "name": "final", "base": "merged", "tools": ["c"]},
+                {"op": "fuse", "name": "merged", "objects": ["a", "b"]},
+            ]
+        ),
+        "BOOLEAN_FORWARD_REFERENCE",
+    )
+
+
+def test_loft_plan_and_offsets():
+    plan = compile_spec(loft_spec())
+    assert plan.type == "lofted"
+    operation = plan.operations[0]
+    assert operation["profile"] == "bottom"
+    assert operation["sections"] == ["top"]
+    assert plan.sketches[1]["offset"] == 20.0
+    payload = plan.payload()
+    assert payload["type"] == "lofted"
+    assert payload["sketches"][1]["offset"] == 20.0
+
+
+def test_loft_rejects_mixed_planes():
+    data = loft_spec()
+    data["sketches"][1]["plane"] = "XZ"
+    expect_error(data, "LOFT_PLANES_MISMATCH")
+
+
+def test_loft_rejects_degenerate_offsets():
+    data = loft_spec()
+    data["sketches"][1]["offset"] = 0
+    expect_error(data, "LOFT_DEGENERATE_SECTIONS")
+
+
+def test_loft_closed_requires_three_sections():
+    data = loft_spec()
+    data["operations"][0]["closed"] = True
+    expect_error(data, "LOFT_SECTIONS_INVALID")
 
 
 def test_boolean_sketches_are_warned_not_silently_used():

@@ -27,7 +27,11 @@ MCP 工具失败时返回 `isError`，`data` 含 `code`、`message`、`suggestio
 | `PATCH_NAME_IMMUTABLE` | 试图改 `spec.name` | Body 标识不可变；用 `patch.output` 改输出名 |
 | `SPEC_NOT_FOUND` | Body 没有 `MCPFeatureSpec` | 用 `model_create` 重建该 Body 后再 `model_modify` |
 | `REVOLVE_PROFILE_CROSSES_AXIS` | 旋转 profile 跨轴 | 将矩形/圆完全移到 `V_Axis`/`H_Axis` 一侧 |
-| `BOOLEAN_SOURCES_INVALID` | 布尔源为空/重复/自我 | `fuse/common` ≥2 个对象；`cut` 的 base 不能在 tools 中 |
+| `LOFT_PLANES_MISMATCH` | loft sections 用了不同 plane | 所有 section 用同一 `plane`，用 `offset` 拉开距离 |
+| `LOFT_DEGENERATE_SECTIONS` | section offsets 重复 | 给每层不同 `offset` |
+| `LOFT_SECTIONS_INVALID` | section 重复/为空或 closed 不足 3 层 | 检查 profile/sections；closed 至少 3 个截面 |
+| `BOOLEAN_FORWARD_REFERENCE` | boolean 引用了后续结果 | 按创建顺序排列 fuse/common/cut |
+| `BOOLEAN_SOURCES_INVALID` | 布尔源为空/重复/自我/结果名重复 | `fuse/common` ≥2 个对象；`cut` 的 base 不能在 tools 中；结果名唯一 |
 | `TYPE_OPERATION_MISMATCH` | 类型与操作不匹配 | prismatic 用 pad/pocket；revolved 用 revolve；boolean 用 fuse/common/cut |
 
 ## 3. AssemblySpec / 装配

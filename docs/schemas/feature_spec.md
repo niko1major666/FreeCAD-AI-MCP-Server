@@ -211,6 +211,58 @@ Phase 2 的编译器负责把选择器解析为当前拓扑上的实际对象；
 }
 ```
 
+## 8. Phase 9 扩展：lofted、多孔与链式 boolean
+
+### 8.1 lofted
+
+```json
+{
+  "name": "transition",
+  "type": "lofted",
+  "parameters": {},
+  "base_plane": "XY",
+  "sketches": [
+    {"name": "bottom", "plane": "XY", "offset": 0,
+     "geometry": [{"kind": "rectangle", "center": [0, 0], "width": 20, "height": 20}]},
+    {"name": "top", "plane": "XY", "offset": 20,
+     "geometry": [{"kind": "rectangle", "center": [0, 0], "width": 40, "height": 40}]}
+  ],
+  "operations": [{"op": "loft", "profile": "sketch:bottom", "sections": ["sketch:top"]}],
+  "output": "transition"
+}
+```
+
+- `sketch.offset` 沿平面法向偏移（XY→Z、XZ→Y、YZ→X）；Sections 必须有不同 offset。
+- 所有 loft sketches 必须使用同一 plane；否则 `LOFT_PLANES_MISMATCH`。
+- `loft` 只需一个 profile + ≥1 sections；`closed=true` 需要 ≥3 个截面。
+- bridge 创建 `PartDesign::AdditiveLoft`（Profile + Sections），产物是 PartDesign Body。
+
+### 8.2 多孔
+
+一个 sketch 可以包含多个 circle，`pocket` 一次切出多个孔；`model_modify` 的
+`hole_diameter`/`hole_radius` 会更新所有 pocket sketch 中的所有 circle（显式 sketch patch 优先）。
+示例：`examples/specs/plate_two_holes.json`。
+
+### 8.3 链式 boolean
+
+```json
+{
+  "name": "chained_result",
+  "type": "boolean",
+  "parameters": {},
+  "operations": [
+    {"op": "fuse", "name": "merged", "objects": ["block_a", "block_b"]},
+    {"op": "cut", "name": "final", "base": "merged", "tools": ["block_c"]}
+  ],
+  "output": "final"
+}
+```
+
+- `name` 是中间/最终结果对象名；后续操作可引用前面的结果。
+- 结果名必须唯一且不能引用未来结果（`BOOLEAN_FORWARD_REFERENCE`）。
+- 最终对象是最后一个操作的结果；boolean 结果不是 PartDesign Body，不能 `model_modify`。
+
+
 - `fuse` / `common`：`objects` ≥ 2，引用已存在文档对象 Name/Label。
 - `cut`：`base` + `tools[]`（≥1）；base 不能同时是 tool。
 - 编译产物是 `Part::MultiFuse` / `Part::MultiCommon` / `Part::Cut`，不是 PartDesign Body；

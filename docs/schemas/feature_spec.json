@@ -39,6 +39,7 @@
       "properties": {
         "name": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
         "plane": {"type": "string", "enum": ["XY", "XZ", "YZ"], "description": "Sketch support plane; defaults to base_plane."},
+        "offset": {"type": "number", "default": 0, "description": "Offset along the plane normal (mm); used for loft sections."},
         "geometry": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/sketch_geometry"}},
         "constraints": {"type": "array", "default": [], "items": {"$ref": "#/$defs/sketch_constraint"}}
       }
@@ -153,10 +154,28 @@
         },
         {
           "type": "object",
+          "required": ["op", "profile", "sections"],
+          "additionalProperties": false,
+          "properties": {
+            "op": {"const": "loft"},
+            "profile": {"type": "string", "minLength": 1},
+            "sections": {
+              "type": "array",
+              "minItems": 1,
+              "items": {"type": "string", "minLength": 1}
+            },
+            "ruled": {"type": "boolean", "default": false},
+            "closed": {"type": "boolean", "default": false},
+            "midplane": {"type": "boolean", "default": false}
+          }
+        },
+        {
+          "type": "object",
           "required": ["op", "objects"],
           "additionalProperties": false,
           "properties": {
             "op": {"const": "fuse"},
+            "name": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
             "objects": {
               "type": "array",
               "minItems": 2,
@@ -170,6 +189,7 @@
           "additionalProperties": false,
           "properties": {
             "op": {"const": "common"},
+            "name": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
             "objects": {
               "type": "array",
               "minItems": 2,
@@ -183,6 +203,7 @@
           "additionalProperties": false,
           "properties": {
             "op": {"const": "cut"},
+            "name": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
             "base": {"type": "string", "minLength": 1},
             "tools": {
               "type": "array",

@@ -1,0 +1,30 @@
+{
+  "name": "plate_two_holes",
+  "type": "prismatic",
+  "parameters": {"length": 100, "width": 60, "height": 12},
+  "base_plane": "XY",
+  "sketches": [
+    {
+      "name": "base_profile",
+      "plane": "XY",
+      "geometry": [{"kind": "rectangle", "center": [0, 0], "width": 100, "height": 60}]
+    },
+    {
+      "name": "two_holes",
+      "plane": "XY",
+      "geometry": [
+        {"kind": "circle", "center": [-25, 0], "radius": 4.25},
+        {"kind": "circle", "center": [25, 0], "radius": 4.25}
+      ],
+      "constraints": [
+        {"kind": "diameter", "geometry": 0, "value": 8.5},
+        {"kind": "diameter", "geometry": 1, "value": 8.5}
+      ]
+    }
+  ],
+  "operations": [
+    {"op": "pad", "sketch": "sketch:base_profile", "length": 12},
+    {"op": "pocket", "sketch": "sketch:two_holes", "depth": 12, "through_all": true}
+  ],
+  "output": "plate_two_holes"
+}

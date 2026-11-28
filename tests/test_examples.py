@@ -53,6 +53,21 @@ def test_example_boolean_spec_compiles():
     assert plan.payload()["type"] == "boolean"
 
 
+def test_example_loft_spec_compiles():
+    plan = compile_spec(load("loft.json"))
+    assert plan.type == "lofted"
+    assert plan.operations[0]["profile"] == "bottom"
+    assert plan.operations[0]["sections"] == ["top"]
+    assert plan.sketches[1]["offset"] == 20.0
+
+
+def test_example_two_holes_spec_compiles():
+    plan = compile_spec(load("plate_two_holes.json"))
+    assert plan.type == "prismatic"
+    assert len(plan.sketches[1]["geometry"]) == 2
+    assert plan.operations[1]["sketch"] == "two_holes"
+
+
 def test_example_drawing_spec_compiles_with_iso_scale():
     plan = compile_drawing(load("drawing.json"), geometry={"size": [100, 60, 12]})
     assert plan.selected_scale == "1:1"

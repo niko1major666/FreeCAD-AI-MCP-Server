@@ -167,6 +167,48 @@ Agent 读取 `schema://feature` 后生成 [`specs/bushing.json`](specs/bushing.j
 `boolean` 结果类型为 `Part::MultiFuse` / `Part::MultiCommon` / `Part::Cut`，不是 PartDesign Body；
 不能用 `model_modify` 修改，需重新 `model_create`。
 
+## 示例 7：loft 过渡体
+
+自然语言：
+
+> 做一个 20×20 的底面过渡到 40×40 的顶面，高 20。
+
+Agent 生成 [`specs/loft.json`](specs/loft.json)：两个 XY sketch 分别 `offset=0`/`offset=20`，
+`operations=[{"op":"loft","profile":"sketch:bottom","sections":["sketch:top"]}]`。
+预期体积 ≈18666.67 mm³。
+
+## 示例 8：双孔板与增量改孔
+
+自然语言：
+
+> 100×60×12 的板，两个 Ø8.5 孔；然后把两个孔都改成 Ø10。
+
+使用 [`specs/plate_two_holes.json`](specs/plate_two_holes.json) 创建，再调用
+`model_modify({"object":"plate_two_holes","patch":{"parameters":{"hole_diameter":10}}})`；
+`model_modify` 会同步该 pocket sketch 内的所有 circle。
+
+## 示例 9：链式 boolean
+
+自然语言：
+
+> 先把 block_a 和 block_b 合并，再从结果里减去 block_c。
+
+```json
+{
+  "name": "chained_result",
+  "type": "boolean",
+  "parameters": {},
+  "operations": [
+    {"op": "fuse", "name": "merged", "objects": ["block_a", "block_b"]},
+    {"op": "cut", "name": "final", "base": "merged", "tools": ["block_c"]}
+  ],
+  "output": "final"
+}
+```
+
+最终对象是 `final`（Part::Cut），`features=["merged","final"]`；不能对 boolean 结果调用
+`model_modify`。
+
 ## 使用 MCP Prompts 快速开始
 
 支持 Prompts 的客户端可直接选择：
