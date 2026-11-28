@@ -1,0 +1,17 @@
+{
+  "name": "bushing",
+  "type": "revolved",
+  "parameters": {"length": 20, "outer_diameter": 24, "inner_diameter": 16},
+  "base_plane": "XY",
+  "sketches": [
+    {
+      "name": "profile",
+      "plane": "XY",
+      "geometry": [{"kind": "rectangle", "center": [10, 0], "width": 4, "height": 20}]
+    }
+  ],
+  "operations": [
+    {"op": "revolve", "sketch": "sketch:profile", "angle": 360, "axis": "V_Axis"}
+  ],
+  "output": "bushing"
+}

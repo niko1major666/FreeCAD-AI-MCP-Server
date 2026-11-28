@@ -31,7 +31,7 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `bridge_status` | 返回 pid、文档数、活动文档、队列深度、后端 |
 | `document_list` | 列出文档（名称、标签、文件、活动、对象数） |
 | `document_inspect` | 返回对象树、对象摘要、形状有效性、拓扑计数、紧凑参数 |
-| `model_create` | 编译 FeatureSpec（prismatic）并构建 PartDesign 特征树；`reuse=true` 复用同名 Body |
+| `model_create` | 编译 FeatureSpec（prismatic / revolved / boolean）并构建特征/布尔对象；`reuse=true` 复用同名 Body |
 | `model_modify` | 对已存 FeatureSpec 做增量 patch（参数/草图/操作）并在原 Body 上重建 |
 | `model_inspect` | 返回零件特征树、形状、拓扑计数、可复用语义选择器与 `feature_spec` |
 | `model_list` | 列出文档中的 Body/Sketch/Part 特征与角色 |
@@ -186,6 +186,16 @@ Phase 6：
 验证 Body 身份保持、bbox/体积更新；同时创建第二个 Body 并修改它。预期最后一行
 `PHASE_6_ACCEPTANCE_OK`。详见 `docs/PHASE_6_REPORT.md`。
 
+Phase 7：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase7.py
+```
+
+创建 revolved 轴套（体积 ≈5026.55 mm³）以及两个 block 的 fuse/common/cut 布尔结果
+（8000/1000/7000 mm³），并覆盖未知 boolean source 与跨轴 revolved 负路径。预期最后一行
+`PHASE_7_ACCEPTANCE_OK`。详见 `docs/PHASE_7_REPORT.md`。
+
 ## 6. 仓库结构
 
 ```text
@@ -209,6 +219,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 4 | `DrawingSpec` + TechDraw + ISO 比例 + PDF | 已完成（尺寸 partial；PDF/SVG 需 GUI） |
 | 5 | 打包、示例、一条命令启动 | 已完成 |
 | 6 | `model_modify` + PartDesign Body 复用 | 已完成 |
+| 7 | `FeatureSpec` revolved + boolean（fuse/common/cut） | 已完成 |
 
 ## 8. 本机探测结论
 

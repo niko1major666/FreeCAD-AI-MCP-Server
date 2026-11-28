@@ -15,8 +15,10 @@ from .selectors import (
     resolve_selector,
 )
 
-SUPPORTED_TYPES = ("prismatic",)
+SUPPORTED_TYPES = ("prismatic", "revolved", "boolean")
 SUPPORTED_PLANES = ("XY", "XZ", "YZ")
+REVOLVE_AXES = ("V_Axis", "H_Axis", "N_Axis")
+BOOLEAN_OPS = ("fuse", "common", "cut")
 
 
 class CompileError(ValueError):
@@ -41,6 +43,7 @@ class CompileError(ValueError):
 @dataclass
 class Plan:
     spec: dict
+    type: str
     name: str
     output: str
     base_plane: str
@@ -60,7 +63,7 @@ class Plan:
         return {
             "document": document,
             "name": self.name,
-            "type": "prismatic",
+            "type": self.type,
             "output": self.output,
             "base_plane": self.base_plane,
             "parameters": self.parameters,
@@ -81,7 +84,7 @@ class Plan:
         return {
             "name": self.name,
             "output": self.output,
-            "type": "prismatic",
+            "type": self.type,
             "base_plane": self.base_plane,
             "parameters": self.parameters,
             "sketches": [
@@ -148,6 +151,25 @@ def _sketch_name(reference: str) -> str:
     return value
 
 
+def _revolve_crosses_axis(sketch: dict, axis: str) -> bool:
+    """Reject profiles that straddle the sketch revolution axis."""
+    if axis == "N_Axis":
+        return False
+    for item in sketch.get("geometry") or []:
+        center = item.get("center") or [0.0, 0.0]
+        cx, cy = float(center[0]), float(center[1])
+        if item.get("kind") == "rectangle":
+            half = float(item.get("width" if axis == "V_Axis" else "height", 0.0)) / 2.0
+        elif item.get("kind") == "circle":
+            half = float(item.get("radius", 0.0))
+        else:
+            continue
+        coordinate = cx if axis == "V_Axis" else cy
+        if coordinate - half < -1e-9 and coordinate + half > 1e-9:
+            return True
+    return False
+
+
 def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
     """Validate, resolve and plan a FeatureSpec. Raises :class:`CompileError`."""
     schema_errors = validate_feature_spec(spec)
@@ -162,7 +184,7 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
         raise CompileError(
             "UNSUPPORTED_TYPE",
             f"FeatureSpec type {spec['type']!r} is not implemented.",
-            hint="Phase 2 compiles type='prismatic' only.",
+            hint="Phase 7 compiles type='prismatic', 'revolved' and 'boolean' only.",
         )
 
     base_plane = spec.get("base_plane", "XY")
@@ -194,6 +216,16 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
             entry = {"op": op, "sketch": name}
             entry.update({key: value for key, value in raw.items() if key not in {"op", "sketch"}})
             operations.append(entry)
+        elif op == "revolve":
+            name = _sketch_name(raw["sketch"])
+            if name not in declared:
+                raise CompileError(
+                    "SELECTOR_NOT_FOUND",
+                    f"operations[{index}] references sketch {name!r}, which is not declared.",
+                    hint="Add it to FeatureSpec.sketches; each sketch carries its own 2D geometry.",
+                    details={"available_selectors": [f"sketch:{item}" for item in sorted(declared)]},
+                )
+            operations.append(dict(raw))
         else:
             operations.append(dict(raw))
 
@@ -224,18 +256,138 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
             entry = dict(operation)
             entry[value_key] = float(entry[value_key])
             normalised.append(entry)
+        elif op == "revolve":
+            name = _sketch_name(operation["sketch"])
+            angle = float(operation.get("angle", 360.0))
+            if not 0.0 < angle <= 360.0:
+                raise CompileError(
+                    "REVOLVE_ANGLE_INVALID",
+                    f"operations[{index}] angle must be in (0, 360], got {angle}.",
+                    details={"angle": angle},
+                )
+            axis = str(operation.get("axis") or "V_Axis")
+            if axis not in REVOLVE_AXES:
+                raise CompileError(
+                    "REVOLVE_AXIS_INVALID",
+                    f"operations[{index}] axis {axis!r} is not supported.",
+                    hint="Use V_Axis, H_Axis or N_Axis (sketch axes).",
+                    details={"allowed": list(REVOLVE_AXES)},
+                )
+            selectors.append(f"sketch:{name}")
+            normalised.append(
+                {
+                    "op": "revolve",
+                    "sketch": name,
+                    "angle": angle,
+                    "axis": axis,
+                    "midplane": bool(operation.get("midplane", False)),
+                    "reversed": bool(operation.get("reversed", False)),
+                }
+            )
+        elif op in BOOLEAN_OPS:
+            if op in {"fuse", "common"}:
+                raw_objects = operation.get("objects")
+                if not isinstance(raw_objects, list) or len(raw_objects) < 2:
+                    raise CompileError(
+                        "BOOLEAN_SOURCES_INVALID",
+                        f"operations[{index}] {op} requires at least two objects.",
+                    )
+                objects = [str(item).strip() for item in raw_objects]
+                if any(not item for item in objects) or len(set(objects)) != len(objects):
+                    raise CompileError(
+                        "BOOLEAN_SOURCES_INVALID",
+                        f"operations[{index}] has empty or duplicate object references.",
+                        details={"objects": objects},
+                    )
+                normalised.append({"op": op, "objects": objects})
+            else:
+                base = str(operation.get("base") or "").strip()
+                raw_tools = operation.get("tools")
+                if not base or not isinstance(raw_tools, list) or not raw_tools:
+                    raise CompileError(
+                        "BOOLEAN_SOURCES_INVALID",
+                        f"operations[{index}] cut requires base and at least one tool.",
+                    )
+                tools = [str(item).strip() for item in raw_tools]
+                if any(not item for item in tools) or len(set(tools)) != len(tools):
+                    raise CompileError(
+                        "BOOLEAN_SOURCES_INVALID",
+                        f"operations[{index}] has empty or duplicate tool references.",
+                        details={"tools": tools},
+                    )
+                if base in tools:
+                    raise CompileError(
+                        "BOOLEAN_SOURCES_INVALID",
+                        f"operations[{index}] base {base!r} cannot also be a tool.",
+                        details={"base": base, "tools": tools},
+                    )
+                normalised.append({"op": "cut", "base": base, "tools": tools})
         else:  # pragma: no cover - schema guards this
             raise CompileError("UNSUPPORTED_OPERATION", f"operations[{index}] has unknown op {op!r}.")
 
     parameters = {key: float(value) for key, value in (spec.get("parameters") or {}).items()}
-    checks = feasibility.check_plan(
-        parameters=parameters, sketches=sketches, operations=normalised, roles=roles
-    )
-    used = {operation["sketch"] for operation in normalised if "sketch" in operation}
-    for name in sorted(declared - used):
-        checks.append(
-            feasibility.warning("UNUSED_SKETCH", f"Sketch {name!r} is declared but no operation uses it.")
+    checks: list[feasibility.Check] = []
+    spec_type = str(spec["type"])
+
+    if spec_type == "prismatic":
+        unexpected = [operation["op"] for operation in normalised if operation["op"] in {"revolve", *BOOLEAN_OPS}]
+        if unexpected:
+            raise CompileError(
+                "TYPE_OPERATION_MISMATCH",
+                f"prismatic FeatureSpec cannot use operations: {', '.join(unexpected)}.",
+                hint="Use type='revolved' for revolve or type='boolean' for fuse/common/cut.",
+            )
+        checks = feasibility.check_plan(
+            parameters=parameters, sketches=sketches, operations=normalised, roles=roles
         )
+    elif spec_type == "revolved":
+        if len(normalised) != 1 or normalised[0]["op"] != "revolve":
+            raise CompileError(
+                "REVOLVED_OPERATION_MISMATCH",
+                "revolved FeatureSpec must contain exactly one revolve operation.",
+                hint="Provide sketches[] plus a single operations[{op:'revolve', sketch:'sketch:<name>'}].",
+                details={"operations": [operation["op"] for operation in normalised]},
+            )
+        operation = normalised[0]
+        sketch = next((item for item in sketches if item["name"] == operation["sketch"]), None)
+        if sketch is None:  # pragma: no cover - first loop validates the selector
+            raise CompileError("SELECTOR_NOT_FOUND", f"Sketch {operation['sketch']!r} is not declared.")
+        if _revolve_crosses_axis(sketch, operation["axis"]):
+            raise CompileError(
+                "REVOLVE_PROFILE_CROSSES_AXIS",
+                f"Sketch {sketch['name']!r} crosses the {operation['axis']} revolution axis.",
+                hint="Move the profile fully to one side of the selected sketch axis.",
+                details={"axis": operation["axis"], "sketch": sketch["name"]},
+            )
+        if operation["axis"] == "N_Axis":
+            checks.append(
+                feasibility.warning(
+                    "REVOLVE_NORMAL_AXIS",
+                    "N_Axis revolves a planar profile around its normal; verify the resulting solid.",
+                )
+            )
+    elif spec_type == "boolean":
+        if len(normalised) != 1 or normalised[0]["op"] not in BOOLEAN_OPS:
+            raise CompileError(
+                "BOOLEAN_OPERATION_MISMATCH",
+                "boolean FeatureSpec must contain exactly one fuse/common/cut operation.",
+                hint="Provide operations[{op:'fuse'|'common', objects:[...]}] or cut base/tools.",
+                details={"operations": [operation["op"] for operation in normalised]},
+            )
+        if sketches:
+            checks.append(
+                feasibility.warning(
+                    "BOOLEAN_SKETCHES_IGNORED",
+                    f"boolean FeatureSpec ignores {len(sketches)} sketch(es); sources are existing objects.",
+                )
+            )
+
+    used = {operation["sketch"] for operation in normalised if "sketch" in operation}
+    if spec_type != "boolean":
+        for name in sorted(declared - used):
+            checks.append(
+                feasibility.warning("UNUSED_SKETCH", f"Sketch {name!r} is declared but no operation uses it.")
+            )
     blocking = feasibility.errors_of(checks)
     if blocking:
         raise CompileError(
@@ -247,6 +399,7 @@ def compile_spec(spec: dict, *, document: str | None = None) -> Plan:
 
     return Plan(
         spec=spec,
+        type=spec_type,
         name=spec["name"],
         output=str(spec.get("output") or spec["name"]),
         base_plane=base_plane,

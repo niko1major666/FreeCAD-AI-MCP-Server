@@ -15,7 +15,7 @@ import Sketcher  # type: ignore
 App = FreeCAD  # FreeCAD exposes Vector/Rotation/Placement through the App alias
 
 from .inspect_utils import build_tree, object_summary, parameters, shape_summary
-from .protocol import CONFLICT, NOT_FOUND, OPERATION_FAILED, UNSUPPORTED, ProtocolError
+from .protocol import CONFLICT, INVALID_PARAMS, NOT_FOUND, OPERATION_FAILED, UNSUPPORTED, ProtocolError
 from .registry import method
 
 _PLANES = ("XY", "XZ", "YZ")
@@ -129,6 +129,19 @@ def _add_pocket(doc, body, sketch, operation: dict):
         pocket.Midplane = bool(operation.get("symmetric", False))
     pocket.Reversed = bool(operation.get("reverse", False))
     return pocket
+
+
+def _add_revolution(doc, body, sketch, operation: dict):
+    revolution = doc.addObject(
+        "PartDesign::Revolution", _unique_name(doc, f"{sketch.Name}_Revolution")
+    )
+    body.addObject(revolution)
+    revolution.Profile = sketch
+    revolution.ReferenceAxis = (sketch, [str(operation.get("axis") or "V_Axis")])
+    revolution.Angle = float(operation.get("angle", 360.0))
+    revolution.Midplane = bool(operation.get("midplane", False))
+    revolution.Reversed = bool(operation.get("reversed", False))
+    return revolution
 
 
 def _is_vertical(edge) -> bool:
@@ -412,6 +425,8 @@ def _build_features(doc, body, payload: dict):
             tip = _add_pad(doc, body, sketches[operation["sketch"]], operation)
         elif op == "pocket":
             tip = _add_pocket(doc, body, sketches[operation["sketch"]], operation)
+        elif op == "revolve":
+            tip = _add_revolution(doc, body, sketches[operation["sketch"]], operation)
         elif op in {"fillet", "chamfer"}:
             if tip is None:
                 raise ProtocolError(OPERATION_FAILED, f"{op} requires a preceding pad or pocket")
@@ -442,11 +457,118 @@ def _build_features(doc, body, payload: dict):
     return sketches, features, tip, created
 
 
+def _resolve_boolean_source(doc, name: str):
+    obj = doc.getObject(str(name))
+    if obj is None:
+        matches = [item for item in doc.Objects if str(item.Label) == str(name)]
+        if len(matches) == 1:
+            obj = matches[0]
+    if obj is None:
+        raise ProtocolError(
+            NOT_FOUND,
+            f"Boolean source {name!r} was not found in document {doc.Name!r}.",
+            {"available": sorted(item.Name for item in doc.Objects)[:30]},
+        )
+    shape = getattr(obj, "Shape", None)
+    if shape is None or shape.isNull():
+        raise ProtocolError(
+            OPERATION_FAILED,
+            f"Boolean source {obj.Name!r} has no valid shape.",
+            {"source": obj.Name, "type": obj.TypeId},
+        )
+    return obj
+
+
+def _create_boolean(doc, payload: dict, name: str, document_created: bool):
+    operations = payload.get("operations") or []
+    if len(operations) != 1:
+        raise ProtocolError(INVALID_PARAMS, "boolean payload must contain exactly one operation.")
+    operation = operations[0]
+    op = str(operation.get("op") or "")
+    created: list[str] = []
+    if document_created:
+        created.append(f"document:{doc.Name}")
+    if op in {"fuse", "common"}:
+        objects = [_resolve_boolean_source(doc, item) for item in operation.get("objects") or []]
+        if len(objects) < 2:
+            raise ProtocolError(INVALID_PARAMS, f"boolean {op} requires at least two objects.")
+        type_id = "Part::MultiFuse" if op == "fuse" else "Part::MultiCommon"
+        result = doc.addObject(type_id, _unique_name(doc, name))
+        result.Shapes = objects
+        doc.recompute()
+        created.append(result.Name)
+    elif op == "cut":
+        base = _resolve_boolean_source(doc, operation.get("base"))
+        tools = [_resolve_boolean_source(doc, item) for item in operation.get("tools") or []]
+        if not tools:
+            raise ProtocolError(INVALID_PARAMS, "boolean cut requires at least one tool.")
+        current = base
+        for index, tool in enumerate(tools):
+            cut = doc.addObject(
+                "Part::Cut", _unique_name(doc, name if index == 0 else f"{name}_cut")
+            )
+            cut.Base = current
+            cut.Tool = tool
+            doc.recompute()
+            created.append(cut.Name)
+            current = cut
+        result = current
+    else:
+        raise ProtocolError(INVALID_PARAMS, f"Unsupported boolean operation {op!r}.")
+
+    shape = getattr(result, "Shape", None)
+    summary = shape_summary(shape)
+    if not summary.get("valid"):
+        raise ProtocolError(
+            OPERATION_FAILED,
+            f"The boolean result {result.Name} is not a valid B-Rep.",
+            {"document": doc.Name, "object": result.Name, "shape": summary, "objects_created": created},
+        )
+    _write_feature_spec(result, payload.get("spec"))
+    return {
+        "ok": True,
+        "document": {
+            "name": doc.Name,
+            "label": doc.Label,
+            "created": document_created,
+            "active": (FreeCAD.ActiveDocument.Name if FreeCAD.ActiveDocument else None),
+        },
+        "object": {
+            "name": result.Name,
+            "label": result.Label,
+            "type": result.TypeId,
+            "tip": None,
+        },
+        "shape": summary,
+        "valid": True,
+        "sketches": [],
+        "features": [result.Name],
+        "selectors": _selectors_for(doc, result, shape),
+        "warnings": [],
+        "reused": False,
+        "removed": [],
+        "objects_created": created,
+        "objects_modified": [],
+    }
+
+
 @method("model.create")
 def create_model(ctx, params):
     payload = params.get("payload") or params
     name = str(payload.get("name") or "Model")
     doc, document_created = _document(payload.get("document"), name)
+
+    spec_type = str(payload.get("type") or "prismatic")
+    if spec_type == "boolean":
+        if bool(payload.get("reuse")):
+            raise ProtocolError(
+                UNSUPPORTED,
+                "reuse=true is not supported for boolean results.",
+                {"suggestion": "Call model_create with a new boolean name instead."},
+            )
+        return _create_boolean(doc, payload, name, document_created)
+    if spec_type not in {"prismatic", "revolved"}:
+        raise ProtocolError(UNSUPPORTED, f"Unsupported FeatureSpec type {spec_type!r}.")
 
     created: list[str] = []
     warnings: list[str] = []

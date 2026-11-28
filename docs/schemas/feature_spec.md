@@ -172,6 +172,52 @@ Phase 2 的编译器负责把选择器解析为当前拓扑上的实际对象；
     {"op": "pocket", "sketch": "sketch:center_hole", "depth": 12, "through_all": true}
   ],
   "output": "mounting_plate"
+
+## 7. Phase 7 扩展：revolved 与 boolean
+
+### 7.1 revolved
+
+```json
+{
+  "name": "bushing",
+  "type": "revolved",
+  "parameters": {"length": 20, "outer_diameter": 24, "inner_diameter": 16},
+  "base_plane": "XY",
+  "sketches": [
+    {"name": "profile", "plane": "XY",
+     "geometry": [{"kind": "rectangle", "center": [10, 0], "width": 4, "height": 20}]}
+  ],
+  "operations": [
+    {"op": "revolve", "sketch": "sketch:profile", "angle": 360, "axis": "V_Axis"}
+  ],
+  "output": "bushing"
+}
+```
+
+- `axis` 是 sketch 轴：`V_Axis` / `H_Axis` / `N_Axis`；默认 `V_Axis`。
+- `angle` ∈ (0, 360]；`midplane` / `reversed` 可选。
+- profile 必须完全位于回转轴一侧；跨越轴返回 `REVOLVE_PROFILE_CROSSES_AXIS`。
+- 编译产物在 PartDesign Body 中创建 Sketch + PartDesign::Revolution。
+
+### 7.2 boolean
+
+```json
+{
+  "name": "fused_blocks",
+  "type": "boolean",
+  "parameters": {},
+  "operations": [{"op": "fuse", "objects": ["block_a", "block_b"]}],
+  "output": "fused_blocks"
+}
+```
+
+- `fuse` / `common`：`objects` ≥ 2，引用已存在文档对象 Name/Label。
+- `cut`：`base` + `tools[]`（≥1）；base 不能同时是 tool。
+- 编译产物是 `Part::MultiFuse` / `Part::MultiCommon` / `Part::Cut`，不是 PartDesign Body；
+  `model_modify` 只支持 Body，boolean 结果不可 patch。
+- `model_create(reuse=true)` 不支持 boolean。
+- 错误码：`BOOLEAN_SOURCES_INVALID`、`BOOLEAN_OPERATION_MISMATCH`、`TYPE_OPERATION_MISMATCH`。
+
 }
 ```
 

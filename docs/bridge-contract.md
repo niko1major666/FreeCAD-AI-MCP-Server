@@ -151,9 +151,10 @@
 
 ### 4.5 `model.create`
 
-参数：`payload`（编译器产出的 FeatureSpec plan，包含 `name`、`sketches`、`operations`、`parameters`、
-`spec`、可选 `document`）。`reuse=true` 时若同名 `PartDesign::Body` 已存在，则保留 Body 身份并重建其
-子特征；否则创建新 Body（同名时自动加后缀）。
+参数：`payload`（编译器产出的 FeatureSpec plan，包含 `name`、`type`、`sketches`、`operations`、
+`parameters`、`spec`、可选 `document`）。`type` 为 `prismatic` / `revolved` / `boolean`。
+`reuse=true` 时若同名 `PartDesign::Body` 已存在，则保留 Body 身份并重建其子特征；否则创建新
+Body（同名时自动加后缀）。boolean 结果不支持 `reuse`。
 
 响应（bridge 原始 payload；MCP 层再包信封）：
 
@@ -488,6 +489,17 @@ Body Name/Label/Placement 不变，因此 assembly/drawing 对 Body 的引用保
 `objects_modified: [body.Name]`。典型失败：`NOT_FOUND`（Body）、`CONFLICT`（非 Body）、
 `OPERATION_FAILED`（重建后 B-Rep 无效）。重建不是事务性的：若新 spec 在 FreeCAD 构建阶段失败，
 旧子特征可能已被移除；MCP 编译器会先完成 schema/feasibility 校验以降低该风险。
+
+### 4.20 `revolved` / `boolean` 产物
+
+- `type="revolved"`：PartDesign Body 内创建 Sketch + `PartDesign::Revolution`；
+  `operations=[{"op":"revolve","sketch":"sketch:<name>","axis":"V_Axis|H_Axis|N_Axis",
+  "angle":360,"midplane":false,"reversed":false}]`。profile 必须完全位于 sketch 轴一侧。
+- `type="boolean"`：`operations=[{"op":"fuse|common","objects":[name,...]}]` 或
+  `[{"op":"cut","base":name,"tools":[name,...]}]`；产物为 `Part::MultiFuse` /
+  `Part::MultiCommon` / `Part::Cut`，不是 PartDesign Body，因此 `model.modify` 不适用。
+- 编译期错误：`REVOLVE_*`、`BOOLEAN_SOURCES_INVALID`、`BOOLEAN_OPERATION_MISMATCH`、
+  `TYPE_OPERATION_MISMATCH`；bridge 解析源对象失败返回 `NOT_FOUND`。
 
 ## 5. MCP 工具信封与命名映射
 

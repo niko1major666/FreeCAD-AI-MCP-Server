@@ -120,9 +120,9 @@ def test_compile_rejects_undeclared_sketch():
     assert exc.value.details["available_selectors"] == ["sketch:base_profile", "sketch:center_hole"]
 
 
-def test_compile_rejects_non_prismatic_type():
+def test_compile_rejects_unimplemented_type():
     with pytest.raises(CompileError) as exc:
-        compile_spec(mutated(type="revolved"))
+        compile_spec(mutated(type="lofted"))
     assert exc.value.code == "UNSUPPORTED_TYPE"
 
 

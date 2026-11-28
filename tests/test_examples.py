@@ -38,6 +38,21 @@ def test_example_assembly_spec_compiles():
     assert plan.backend == "placement"
 
 
+def test_example_revolved_spec_compiles():
+    plan = compile_spec(load("bushing.json"))
+    assert plan.type == "revolved"
+    assert plan.operations[0]["op"] == "revolve"
+    assert plan.operations[0]["axis"] == "V_Axis"
+    assert plan.payload()["type"] == "revolved"
+
+
+def test_example_boolean_spec_compiles():
+    plan = compile_spec(load("boolean_fuse.json"))
+    assert plan.type == "boolean"
+    assert plan.operations == [{"op": "fuse", "objects": ["block_a", "block_b"]}]
+    assert plan.payload()["type"] == "boolean"
+
+
 def test_example_drawing_spec_compiles_with_iso_scale():
     plan = compile_drawing(load("drawing.json"), geometry={"size": [100, 60, 12]})
     assert plan.selected_scale == "1:1"

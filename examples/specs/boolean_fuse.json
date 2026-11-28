@@ -1,0 +1,9 @@
+{
+  "name": "fused_blocks",
+  "type": "boolean",
+  "parameters": {},
+  "operations": [
+    {"op": "fuse", "objects": ["block_a", "block_b"]}
+  ],
+  "output": "fused_blocks"
+}

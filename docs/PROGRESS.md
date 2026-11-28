@@ -2,8 +2,8 @@
 
 ## 1. Current state
 
-- Phase 1–6 complete.
-- Tests: `python -m pytest` → **197 passed**.
+- Phase 1–7 complete.
+- Tests: `python -m pytest` → **209 passed**.
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
 - Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including
@@ -22,6 +22,7 @@
 | 4B/4C | `117550f` | `46156936049` success |
 | 5 | `e5acb88` | `46157296788` success |
 | 6 | `b7602da` | `46157916372` success |
+| 7 | pending | pending |
 
 ## 3. Phase artifacts
 
@@ -63,6 +64,13 @@
 - Acceptance: `scripts/acceptance_phase6.py` → `PHASE_6_ACCEPTANCE_OK`
 - Report: `docs/PHASE_6_REPORT.md`
 
+### Phase 7 — revolved + boolean
+- Schema/compiler: `docs/schemas/feature_spec.{md,json}`, `compiler/plan.py` (revolve/fuse/common/cut)
+- Bridge: `_add_revolution`, `_create_boolean` in `bridge/FreeCADMCPBridge/model.py`
+- Examples: `examples/specs/bushing.json`, `boolean_fuse.json`
+- Acceptance: `scripts/acceptance_phase7.py` → `PHASE_7_ACCEPTANCE_OK`
+- Report: `docs/PHASE_7_REPORT.md`
+
 ## 4. Decisions / limitations
 
 - Declarative Schema → compiler → bridge payload is the only main path; no arbitrary script execution.
@@ -70,6 +78,8 @@
 - `model_create` creates one PartDesign Body per call; multi-body reuse is future work.
 - `model_modify` rebuilds child features on the same Body; it preserves Name/Placement but is not
   transactional if the FreeCAD build stage fails.
+- `revolved` accepts one revolve; `boolean` accepts one fuse/common/cut. Boolean results are
+  `Part::*` features, not PartDesign Bodies, so they cannot be `model_modify` targets.
 - Native Assembly solver is inert in the probe; only enable after a movement assertion.
 - TechDraw headless cannot project model edges; DXF alone is not a complete drawing.
 - PDF/SVG export uses `TechDrawGui` in GUI mode; headless returns `GUI_REQUIRED`.
@@ -77,6 +87,6 @@
 ## 5. Next actions
 
 1. Optional Phase 3.5 native Assembly spike (key product fork).
-2. Expand modeling types (revolved/lofted/boolean) and multi-profile/multi-hole patches.
+2. lofted / multi-profile / multi-hole and chained boolean combinations.
 3. Richer dimensioning (hole diameter/radius, explicit dimension list) and multi-sheet drawings.
 4. Release engineering: wheel/sdist and CI matrix.

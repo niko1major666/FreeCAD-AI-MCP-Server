@@ -129,6 +129,44 @@ Agent 不需要重建 Body，调用：
 同步第一个 pocket 圆与直径/半径约束。Body Name/Placement 保持不变；需要整体替换时可用
 `model_create` + `"reuse": true`。
 
+## 示例 5：旋转体（轴套）
+
+自然语言：
+
+> 做一个外径 24、内径 16、长 20 的轴套。
+
+Agent 读取 `schema://feature` 后生成 [`specs/bushing.json`](specs/bushing.json)，调用
+`model_create`。`type="revolved"` 使用 sketch 轴 `V_Axis` 旋转 360°；预期体积
+π×(12²−8²)×20 ≈ 5026.55 mm³，轴向为 sketch 的 V 轴。
+
+## 示例 6：布尔组合
+
+自然语言：
+
+> 把 block_a 和 block_b 合并；再做一次 common；最后从 block_a 中减去 block_b。
+
+先用 `model_create` 创建两个 prismatic block，然后：
+
+```json
+[
+  {
+    "tool": "model_create",
+    "arguments": {"spec": {"name": "fused_blocks", "type": "boolean", "parameters": {},
+      "operations": [{"op": "fuse", "objects": ["block_a", "block_b"]}],
+      "output": "fused_blocks"}, "document": "block_a"}
+  },
+  {
+    "tool": "model_create",
+    "arguments": {"spec": {"name": "cut_blocks", "type": "boolean", "parameters": {},
+      "operations": [{"op": "cut", "base": "block_a", "tools": ["block_b"]}],
+      "output": "cut_blocks"}, "document": "block_a"}
+  }
+]
+```
+
+`boolean` 结果类型为 `Part::MultiFuse` / `Part::MultiCommon` / `Part::Cut`，不是 PartDesign Body；
+不能用 `model_modify` 修改，需重新 `model_create`。
+
 ## 常见自然语言 → 工具映射
 
 | 自然语言 | 工具序列 |
@@ -136,6 +174,8 @@ Agent 不需要重建 Body，调用：
 | “创建 100×60×12 的板，中心 Ø8.5 通孔” | `model_create`（FeatureSpec prismatic） |
 | “把板厚改成 20 / 孔改成 Ø12” | `model_modify`（parameters patch） |
 | “保持同一个零件，整体换一个 spec” | `model_create` + `reuse=true` |
+| “做外径 24、内径 16、长 20 的轴套” | `model_create`（revolved + revolve） |
+| “合并/相交/减去两个零件” | `model_create`（boolean fuse/common/cut） |
 | “把立板固定在板顶面” | `model_create` → `assembly_create` → `assembly_inspect` |
 | “平面留 5 mm 间隙” | `assembly_add_joint`（plane_coincident offset=5） |
 | “重新应用装配位置并检查” | `assembly_solve` |
