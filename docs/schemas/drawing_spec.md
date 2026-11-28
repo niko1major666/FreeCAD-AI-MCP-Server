@@ -1,6 +1,7 @@
 # DrawingSpec — 声明式出图 Schema
 
-> 状态：Phase 1 发布 Schema 与文档；编译器在 Phase 4 实现。
+> 状态：Phase 4 实现中。JSON Schema 与纯 Python 编译器（ISO 比例、布局、输出校验）已落库；
+> TechDraw bridge 与 MCP 工具在 Phase 4B 接入。
 > MCP Resource：`schema://drawing`
 
 ## 1. 目标
@@ -8,6 +9,8 @@
 从零件或装配生成 TechDraw 页面与视图，自动选择 ISO 5455 比例，并按能力返回完整或部分尺寸标注。禁止伪造“完整出图”。
 
 ## 2. JSON Schema
+
+完整机器可读版本：[`drawing_spec.json`](./drawing_spec.json)（Draft 2020-12，`$id: schema://drawing`）。结构摘要：
 
 ```json
 {
