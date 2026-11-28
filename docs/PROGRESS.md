@@ -2,8 +2,8 @@
 
 ## 1. Current state
 
-- Phase 1–7 complete; native fixed/plane assembly enabled.
-- Tests: `python -m pytest` → **214 passed**.
+- Phase 1–8 complete; native fixed/plane assembly + prompts/resources enabled.
+- Tests: `python -m pytest` → **218 passed**.
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
 - Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including
@@ -24,6 +24,7 @@
 | 5 | `e5acb88` | `46157296788` success |
 | 6 | `b7602da` | `46157916372` success |
 | 7 | `42973a2` | `46158490492` success |
+| 8 | pending | pending |
 
 ## 3. Phase artifacts
 
@@ -78,6 +79,13 @@
 - Acceptance: `scripts/acceptance_phase7.py` → `PHASE_7_ACCEPTANCE_OK`
 - Report: `docs/PHASE_7_REPORT.md`
 
+### Phase 8 — usability
+- Prompts: `src/freecad_ai_mcp/prompts.py` (model_plate / modify_part / assembly_bracket / drawing_part / natural_language_demo)
+- Resources: `docs://error-codes`, `examples://readme`, `examples://specs`
+- Error guide: `docs/ERRORS.md`
+- Acceptance: `scripts/acceptance_phase8.py` → `PHASE_8_USABILITY_OK`
+- Report: `docs/PHASE_8_REPORT.md`
+
 ## 4. Decisions / limitations
 
 - Declarative Schema → compiler → bridge payload is the only main path; no arbitrary script execution.
@@ -93,7 +101,6 @@
 
 ## 5. Next actions
 
-1. Native axial/distance and auto-native pre-check.
-2. lofted / multi-profile / multi-hole and chained boolean combinations.
+1. Release engineering: wheel/sdist, CI matrix, versioning.
+2. Native axial/distance and auto-native pre-check.
 3. Richer dimensioning (hole diameter/radius, explicit dimension list) and multi-sheet drawings.
-4. Release engineering: wheel/sdist and CI matrix.

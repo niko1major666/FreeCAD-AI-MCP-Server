@@ -1,0 +1,198 @@
+{
+  "assembly": {
+    "name": "bracket_rig",
+    "backend": "placement",
+    "parts": [
+      {
+        "ref": "plate",
+        "source": "plate",
+        "grounded": true
+      },
+      {
+        "ref": "riser",
+        "source": "riser"
+      }
+    ],
+    "mates": [
+      {
+        "id": "seat",
+        "type": "fixed",
+        "a": "plate:topmost_planar_face",
+        "b": "riser:bottommost_planar_face",
+        "offset": 0.0
+      }
+    ]
+  },
+  "boolean_fuse": {
+    "name": "fused_blocks",
+    "type": "boolean",
+    "parameters": {},
+    "operations": [
+      {
+        "op": "fuse",
+        "objects": [
+          "block_a",
+          "block_b"
+        ]
+      }
+    ],
+    "output": "fused_blocks"
+  },
+  "bushing": {
+    "name": "bushing",
+    "type": "revolved",
+    "parameters": {
+      "length": 20,
+      "outer_diameter": 24,
+      "inner_diameter": 16
+    },
+    "base_plane": "XY",
+    "sketches": [
+      {
+        "name": "profile",
+        "plane": "XY",
+        "geometry": [
+          {
+            "kind": "rectangle",
+            "center": [
+              10,
+              0
+            ],
+            "width": 4,
+            "height": 20
+          }
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "op": "revolve",
+        "sketch": "sketch:profile",
+        "angle": 360,
+        "axis": "V_Axis"
+      }
+    ],
+    "output": "bushing"
+  },
+  "drawing": {
+    "source": "plate",
+    "template": "A4_landscape",
+    "views": [
+      {
+        "type": "front"
+      },
+      {
+        "type": "top"
+      },
+      {
+        "type": "right"
+      },
+      {
+        "type": "isometric"
+      }
+    ],
+    "scale": "auto",
+    "dimensions": "auto",
+    "output": {
+      "format": "pdf",
+      "path": "D:\\models\\plate.pdf"
+    }
+  },
+  "plate": {
+    "name": "plate",
+    "type": "prismatic",
+    "parameters": {
+      "length": 100,
+      "width": 60,
+      "height": 12
+    },
+    "base_plane": "XY",
+    "sketches": [
+      {
+        "name": "base_profile",
+        "plane": "XY",
+        "geometry": [
+          {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "width": 100,
+            "height": 60
+          }
+        ]
+      },
+      {
+        "name": "center_hole",
+        "plane": "XY",
+        "geometry": [
+          {
+            "kind": "circle",
+            "center": [
+              0,
+              0
+            ],
+            "radius": 4.25
+          }
+        ],
+        "constraints": [
+          {
+            "kind": "diameter",
+            "geometry": 0,
+            "value": 8.5
+          }
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "op": "pad",
+        "sketch": "sketch:base_profile",
+        "length": 12
+      },
+      {
+        "op": "pocket",
+        "sketch": "sketch:center_hole",
+        "depth": 12,
+        "through_all": true
+      }
+    ],
+    "output": "plate"
+  },
+  "riser": {
+    "name": "riser",
+    "type": "prismatic",
+    "parameters": {
+      "length": 20,
+      "width": 20,
+      "height": 30
+    },
+    "base_plane": "XY",
+    "sketches": [
+      {
+        "name": "riser_profile",
+        "plane": "XY",
+        "geometry": [
+          {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "width": 20,
+            "height": 20
+          }
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "op": "pad",
+        "sketch": "sketch:riser_profile",
+        "length": 30
+      }
+    ],
+    "output": "riser"
+  }
+}

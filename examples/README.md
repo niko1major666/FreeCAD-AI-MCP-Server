@@ -167,6 +167,18 @@ Agent 读取 `schema://feature` 后生成 [`specs/bushing.json`](specs/bushing.j
 `boolean` 结果类型为 `Part::MultiFuse` / `Part::MultiCommon` / `Part::Cut`，不是 PartDesign Body；
 不能用 `model_modify` 修改，需重新 `model_create`。
 
+## 使用 MCP Prompts 快速开始
+
+支持 Prompts 的客户端可直接选择：
+
+- `model_plate`：板 + 中心孔
+- `modify_part`：增量改尺寸/孔
+- `assembly_bracket`：固定/平面装配（native 或 placement）
+- `drawing_part`：三视图 + ISO 比例 + 导出
+- `natural_language_demo`：本页完整流程演练
+
+也可以先读 `examples://readme`、`examples://specs` 与 `docs://error-codes`。
+
 ## 常见自然语言 → 工具映射
 
 | 自然语言 | 工具序列 |

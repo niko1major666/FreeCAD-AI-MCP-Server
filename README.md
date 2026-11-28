@@ -1,6 +1,6 @@
 # FreeCAD AI 操作层 MCP Server
 
-> **Phase 4：声明式 TechDraw 出图**。Phase 1 桥接/只读、Phase 2 建模、Phase 3 placement 装配保持；当前支持 TechDraw 页面/三视图/ISO 比例/部分尺寸，以及 PDF/SVG/DXF 导出（PDF/SVG 需 GUI 后端）。
+> **Phase 8：自然语言可用性（Prompts / Resources / 错误指南）**。已覆盖桥接/只读、prismatic/revolved/boolean 建模、model_modify、placement + native 装配、TechDraw 出图、示例与一键启动；MCP Prompts 与错误码 Resource 让客户端可直接进入自然语言工作流。
 
 ## 1. 架构
 
@@ -23,7 +23,7 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 - GUI 模式的所有写操作走主线程队列；headless 模式由 FreeCADCmd 主线程消费队列。
 - headless 是默认路径；GUI 通过配置/状态文件切换。
 
-## 2. 工具（Phase 1 + Phase 2 + Phase 3 + Phase 4）
+## 2. 工具（Phase 1–8）
 
 | 工具 | 职责 |
 |---|---|
@@ -60,6 +60,22 @@ Phase 6 的 `model_modify` 保留 Body Name/Placement，便于装配/出图引�
 | `schema://feature` | `FeatureSpec` Schema（Phase 2 已实现） |
 | `schema://assembly` | `AssemblySpec` Schema（Phase 3 已实现） |
 | `schema://drawing` | `DrawingSpec` Schema（Phase 4 已实现） |
+| `docs://error-codes` | 错误码 → 修复指南（`docs/ERRORS.md`） |
+| `examples://readme` | 三条建模/装配/出图 + 增量修改示例 |
+| `examples://specs` | 示例 JSON 规格（plate/riser/assembly/drawing/bushing/boolean_fuse） |
+
+## 3.1 MCP Prompts
+
+| Prompt | 参数 | 用途 |
+|---|---|---|
+| `model_plate` | `length, width, height, hole_diameter` | 生成带中心孔的板 |
+| `modify_part` | `object, change` | 把自然语言改动翻译成 `model_modify` patch |
+| `assembly_bracket` | `base, top, backend` | 固定/平面装配（native 或 placement） |
+| `drawing_part` | `source, template, format` | 三视图 + ISO 比例 + PDF/SVG/DXF |
+| `natural_language_demo` | — | 建模→修改→装配→出图完整演练 |
+
+客户端支持 MCP Prompts 时会直接显示这些模板；也可先读 `examples://readme`、`schema://*` 与
+`docs://error-codes` 再调用工具。
 
 ## 4. 快速开始（Windows，headless 默认）
 
@@ -207,6 +223,16 @@ Phase 7：
 （8000/1000/7000 mm³），并覆盖未知 boolean source 与跨轴 revolved 负路径。预期最后一行
 `PHASE_7_ACCEPTANCE_OK`。详见 `docs/PHASE_7_REPORT.md`。
 
+Phase 8（可用性）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase8.py
+```
+
+无需 FreeCAD，仅通过真实 MCP stdio 验证 5 个 Prompts、`docs://error-codes`、
+`examples://readme` 与 `examples://specs`。预期最后一行 `PHASE_8_USABILITY_OK`。
+详见 `docs/PHASE_8_REPORT.md`。
+
 ## 6. 仓库结构
 
 ```text
@@ -232,6 +258,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 5 | 打包、示例、一条命令启动 | 已完成 |
 | 6 | `model_modify` + PartDesign Body 复用 | 已完成 |
 | 7 | `FeatureSpec` revolved + boolean（fuse/common/cut） | 已完成 |
+| 8 | Prompts / Resources / 错误码 / 可用性 | 已完成 |
 
 ## 8. 本机探测结论
 

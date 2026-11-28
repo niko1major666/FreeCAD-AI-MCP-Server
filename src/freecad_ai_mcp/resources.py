@@ -1,6 +1,7 @@
-"""MCP Resources: architecture spec, bridge contract and subdomain schemas."""
+"""MCP Resources: architecture, bridge contract, schemas, errors and examples."""
 from __future__ import annotations
 
+import json
 from importlib import resources as importlib_resources
 from pathlib import Path
 
@@ -13,6 +14,23 @@ def _read_doc(relative: str, packaged: str) -> str:
         return importlib_resources.files("freecad_ai_mcp").joinpath("resources_data", packaged).read_text(encoding="utf-8")
     except Exception:
         return f"Resource not found: {relative}. Expected at the repository root or packaged as resources_data/{packaged}."
+
+
+def _read_examples_specs() -> str:
+    folder = Path(__file__).resolve().parents[2] / "examples" / "specs"
+    if folder.is_dir():
+        payload = {
+            path.stem: json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted(folder.glob("*.json"))
+        }
+        return json.dumps(payload, ensure_ascii=False, indent=2)
+    try:
+        return importlib_resources.files("freecad_ai_mcp").joinpath(
+            "resources_data", "examples_specs.json"
+        ).read_text(encoding="utf-8")
+    except Exception:
+        return "{}"
+
 
 
 
@@ -61,3 +79,30 @@ def register(mcp) -> None:
     )
     def drawing_schema() -> str:
         return _read_doc("docs/schemas/drawing_spec.md", "drawing_spec.md")
+
+    @mcp.resource(
+        "docs://error-codes",
+        name="Error codes",
+        description="Actionable mapping from MCP/bridge error codes to fixes.",
+        mime_type="text/markdown",
+    )
+    def error_codes() -> str:
+        return _read_doc("docs/ERRORS.md", "error_codes.md")
+
+    @mcp.resource(
+        "examples://readme",
+        name="Natural-language examples",
+        description="Complete modeling, assembly, drawing and incremental-edit examples.",
+        mime_type="text/markdown",
+    )
+    def examples_readme() -> str:
+        return _read_doc("examples/README.md", "examples_readme.md")
+
+    @mcp.resource(
+        "examples://specs",
+        name="Example specs",
+        description="JSON FeatureSpec/AssemblySpec/DrawingSpec examples keyed by file stem.",
+        mime_type="application/json",
+    )
+    def examples_specs() -> str:
+        return _read_examples_specs()

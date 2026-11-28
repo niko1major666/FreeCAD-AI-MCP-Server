@@ -5,13 +5,15 @@ from mcp.server.mcpserver import MCPServer
 
 from . import __version__
 from .bridge.client import FreeCADBridge
+from .prompts import register as register_prompts
 from .resources import register as register_resources
 from .tools import MODULES
 
 INSTRUCTIONS = """You are connected to FreeCAD through a thin MCP operation layer.
 
-This is Phase 7: bridge, read-only inspection, prismatic/revolved/boolean
-modeling (create/modify/reuse), placement-first assembly and declarative TechDraw drawings.
+This is Phase 8: bridge, read-only inspection, prismatic/revolved/boolean
+modeling (create/modify/reuse), placement + native assembly, declarative TechDraw
+drawings, MCP Prompts and guidance resources.
 
 Workflow:
 1. Call bridge_ping to verify the bridge and see the FreeCAD version.
@@ -27,6 +29,9 @@ Workflow:
 7. Call drawing_create with a DrawingSpec, then drawing_export and drawing_inspect.
    PDF/SVG export requires the GUI backend; headless returns GUI_REQUIRED.
 8. Read docs://bridge-contract when you need the wire protocol or error codes.
+9. Use MCP Prompts (model_plate, modify_part, assembly_bracket, drawing_part,
+   natural_language_demo) and resources examples://readme / docs://error-codes
+   for guided workflows.
 
 Rules:
 - Never guess document or object names; use document_list/document_inspect first.
@@ -46,7 +51,7 @@ def create_server(bridge: FreeCADBridge | None = None) -> MCPServer:
     mcp = MCPServer(
         "FreeCAD AI 操作层",
         title="FreeCAD AI Operation Layer",
-        description="A declarative MCP operation layer for FreeCAD (Phase 7: prismatic/revolved/boolean modeling + assembly + drawings)",
+        description="A declarative MCP operation layer for FreeCAD (Phase 8: modeling + modify + native assembly + drawings + prompts)",
         version=__version__,
         instructions=INSTRUCTIONS,
     )
@@ -54,6 +59,7 @@ def create_server(bridge: FreeCADBridge | None = None) -> MCPServer:
     for module in MODULES:
         module.register(mcp, service)
     register_resources(mcp)
+    register_prompts(mcp)
     return mcp
 
 
