@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "freecad-ai-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "A declarative, phase-gated MCP operation layer for FreeCAD"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,16 +12,23 @@ license = "MIT"
 authors = [{ name = "niko1major666" }]
 keywords = ["freecad", "mcp", "cad", "declarative", "assembly", "techdraw"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: CAD",
 ]
 dependencies = ["mcp==2.3.0", "jsonschema>=4.20"]
 
+[project.urls]
+Homepage = "https://github.com/niko1major666/FreeCAD-AI-MCP-Server"
+Repository = "https://github.com/niko1major666/FreeCAD-AI-MCP-Server"
+
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "build>=1.2"]
 
 [project.scripts]
 freecad-ai-mcp = "freecad_ai_mcp.__main__:main"

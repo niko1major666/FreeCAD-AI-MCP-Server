@@ -2,8 +2,9 @@
 
 ## 1. Current state
 
-- Phase 1–10 complete; native fixed/plane assembly + prompts/resources + loft/boolean + explicit dimensions.
+- Phase 1–11 complete; v0.2.0 release artifacts.
 - Tests: `python -m pytest` → **232 passed**.
+- Wheel/sdist verification: `RELEASE_VERIFY_OK 0.2.0`.
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
 - Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including
@@ -27,6 +28,7 @@
 | 8 | `7a0f09e` | `46160063437` success |
 | 9 | `15e0429` | `46160546604` success |
 | 10 | `5088d41` | `46161169489` success |
+| 11 | pending | pending |
 
 ## 3. Phase artifacts
 
@@ -101,6 +103,12 @@
 - Acceptance: `scripts/acceptance_phase10.py` → `PHASE_10_ACCEPTANCE_OK`
 - Report: `docs/PHASE_10_REPORT.md`
 
+### Phase 11 — release engineering
+- Version 0.2.0; MIT LICENSE; CHANGELOG; `scripts/build_release.ps1 -Verify`
+- CI: Python 3.11/3.12/3.13 matrix + build job
+- Wheel/sdist: `dist/freecad_ai_mcp-0.2.0-py3-none-any.whl` / `.tar.gz`
+- Report: `docs/PHASE_11_REPORT.md`; guide: `docs/RELEASING.md`
+
 ## 4. Decisions / limitations
 
 - Declarative Schema → compiler → bridge payload is the only main path; no arbitrary script execution.
@@ -116,6 +124,6 @@
 
 ## 5. Next actions
 
-1. Release engineering: wheel/sdist, CI matrix, versioning.
-2. Final end-to-end audit and repository cleanup.
-3. Native axial/distance and auto-native pre-check.
+1. Final end-to-end audit: all acceptance scripts, clean wheel install, doc consistency.
+2. Optional PyPI release / Linux/macOS CI.
+3. Native axial/distance, dimension chains, loft guide curves.

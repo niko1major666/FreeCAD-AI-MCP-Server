@@ -1,6 +1,8 @@
 # FreeCAD AI 操作层 MCP Server
 
-> **Phase 10：出图深度（显式线性/孔径尺寸 + 多页）**。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图、Prompts/Resources、示例与一键启动。
+[![CI](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml/badge.svg)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml)
+
+> **Phase 11：发布工程（v0.2.0）**。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
 
 ## 1. 架构
 
@@ -94,6 +96,13 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
+发布包安装（wheel，含打包后的 schema/Resources）：
+
+```powershell
+.\scripts\build_release.ps1 -Verify
+.\.venv\Scripts\python.exe -m pip install --force-reinstall dist\freecad_ai_mcp-0.2.0-py3-none-any.whl
+```
+
 ### 4.2 启动 headless bridge
 
 ```powershell
@@ -147,6 +156,16 @@ python -m venv .venv
 
 `examples/README.md` 提供三条完整示例（建模带孔板、装配立板、A4 三视图 PDF）及自然语言 →
 工具映射；JSON 规格在 `examples/specs/`，并由 `tests/test_examples.py` 持续校验。
+
+### 4.6 发布构建
+
+```powershell
+.\scripts\build_release.ps1 -Verify
+```
+
+生成 `dist\freecad_ai_mcp-0.2.0-py3-none-any.whl` 与 `.tar.gz`，并在干净 venv 安装 wheel、
+验证打包的 `resources_data`。CI 在 Python 3.11/3.12/3.13 上跑测试，并有独立 build job。
+详见 `docs/RELEASING.md`。
 
 ## 5. 验收
 
@@ -253,6 +272,14 @@ GUI/offscreen bridge 下对双孔板施加 front length/width + top diameter 尺
 （约 259 KB）；再创建 A4 portrait 第二页并导出 DXF，`drawing_inspect` 返回两页。预期最后一行
 `PHASE_10_ACCEPTANCE_OK`。详见 `docs/PHASE_10_REPORT.md`。
 
+Release（wheel/sdist）：
+
+```powershell
+.\scripts\build_release.ps1 -Verify
+```
+
+预期最后一行 `RELEASE_VERIFY_OK 0.2.0`；artifacts 在 `dist/`。详见 `docs/RELEASING.md`。
+
 ## 6. 仓库结构
 
 ```text
@@ -281,6 +308,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 8 | Prompts / Resources / 错误码 / 可用性 | 已完成 |
 | 9 | lofted / 多孔 / 链式 boolean | 已完成 |
 | 10 | 显式尺寸（线性/孔径）+ 多页出图 | 已完成 |
+| 11 | 发布工程：wheel/sdist、v0.2.0、CI 矩阵 | 已完成 |
 
 ## 8. 本机探测结论
 
