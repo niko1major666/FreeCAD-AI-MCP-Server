@@ -28,7 +28,7 @@
 | 8 | `7a0f09e` | `46160063437` success |
 | 9 | `15e0429` | `46160546604` success |
 | 10 | `5088d41` | `46161169489` success |
-| 11 | pending | pending |
+| 11 | `b86fb57` | `46161591262` success (build + 3.11/3.12/3.13) |
 
 ## 3. Phase artifacts
 
