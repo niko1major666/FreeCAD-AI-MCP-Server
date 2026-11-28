@@ -1,8 +1,14 @@
 # FreeCAD AI 操作层 MCP Server
 
 [![CI](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml/badge.svg)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml)
+[![GitHub Release](https://img.shields.io/github/v/release/niko1major666/FreeCAD-AI-MCP-Server)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/releases)
 
 > **Phase 11：发布工程（v0.2.0）**。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
+
+![快速开始：安装 → 启动 bridge → 建模 → 修改 → 装配 → 出图](https://raw.githubusercontent.com/niko1major666/FreeCAD-AI-MCP-Server/main/docs/assets/quickstart.gif)
+
+> 上图是实际验收输出的终端演示（`docs/FINAL_AUDIT.md`）；完整命令见 §4。GIF 可用
+> `.\.venv\Scripts\python.exe scripts\dev\make_quickstart_gif.py` 重新生成。
 
 ## 1. 架构
 
@@ -96,7 +102,8 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-发布包安装（wheel，含打包后的 schema/Resources）：
+发布包安装（wheel，含打包后的 schema/Resources；也可直接从
+[GitHub Releases](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/releases) 下载 v0.2.0 资产）：
 
 ```powershell
 .\scripts\build_release.ps1 -Verify
