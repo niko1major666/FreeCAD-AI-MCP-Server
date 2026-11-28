@@ -1,0 +1,17 @@
+{
+  "name": "bracket_rig",
+  "backend": "placement",
+  "parts": [
+    {"ref": "plate", "source": "plate", "grounded": true},
+    {"ref": "riser", "source": "riser"}
+  ],
+  "mates": [
+    {
+      "id": "seat",
+      "type": "fixed",
+      "a": "plate:topmost_planar_face",
+      "b": "riser:bottommost_planar_face",
+      "offset": 0.0
+    }
+  ]
+}

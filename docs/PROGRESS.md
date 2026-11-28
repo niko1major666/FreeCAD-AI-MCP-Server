@@ -2,56 +2,71 @@
 
 ## 1. Current state
 
-- Phase: **2 complete**; commit `f5c4f11`; CI run `46151048374` success.
-- Phase 3: probe/plan `a33799a`; **placement-first** provisional; 3A (AssemblySpec + compiler) next.
-- Phase 1 commit: `aaa0400`; Phase 2 supersedes it on `main`.
-- Verification: `pytest -q` → 72 passed; `scripts/acceptance_phase2.py` → `PHASE_2_ACCEPTANCE_OK`.
-- Phase 1 acceptance was adjusted to a subset assertion so the 4 Phase 1 tools coexist with the 3 Phase 2 tools.
-- Repo: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
-- Main session model (measured): `deepseek-flash`; Qwen4-Max/xhigh is configured but the running Cline session still needs a model switch/restart.
-- Context measurement: `COMPRESS` (~624k tok before Phase 2); main window must stay summary-only.
+- Phase 1–4 complete; Phase 5 packaging/examples implemented, pending final commit/CI.
+- Tests: `python -m pytest` → **179 passed**.
+- Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
+- Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
+- Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including
+  offscreen) for TechDraw view projection and PDF/SVG export.
 
-## 2. Phase 2 evidence
+## 2. Commit / CI evidence
 
-- Report: `docs/PHASE_2_REPORT.md` (commit/CI recorded in §4)
-- Schema: `docs/schemas/feature_spec.json`, `docs/schemas/feature_spec.md`
-- Compiler: `src/freecad_ai_mcp/compiler/{schema,selectors,feasibility,plan}.py`
-- Tools: `src/freecad_ai_mcp/tools/model_tools.py` (`model_create`, `model_inspect`, `model_list`)
-- Bridge: `bridge/FreeCADMCPBridge/model.py` (`model.create`, `model.inspect`, `model.list`)
+| Phase | Commit | CI |
+|---|---|---|
+| 1 | `aaa0400` | — |
+| 2 | `f5c4f11` | `46151048374` success |
+| 3A | `9642e6b` | included in 3B push |
+| 3B | `0b07166` | `46155739963` success |
+| 3C | `74e184d` | `46155844935` success |
+| 4A | `270d600` | `46156477795` success |
+| 4B/4C | `117550f` | `46156936049` success |
+
+## 3. Phase artifacts
+
+### Phase 1 — bridge + read-only
+- Bridge: `bridge/FreeCADMCPBridge/{bridge_server,client_session,dispatcher,headless_dispatcher}.py`
+- Tools: `bridge_ping`, `bridge_status`, `document_list`, `document_inspect`
+- Contract: `docs/bridge-contract.md`
+
+### Phase 2 — FeatureSpec prismatic
+- Schema/compiler: `docs/schemas/feature_spec.{md,json}`, `src/freecad_ai_mcp/compiler/*`
+- Tools/bridge: `src/freecad_ai_mcp/tools/model_tools.py`, `bridge/FreeCADMCPBridge/model.py`
 - Acceptance: `scripts/acceptance_phase2.py` → `PHASE_2_ACCEPTANCE_OK`
-- Tests: `tests/test_feature_schema.py`, `tests/test_selectors.py`, `tests/test_model_tools.py`
-- Measured part: 100×60×12 plate + Ø8.5 through hole; faces=7, edges=15, vertices=10, volume=71319.059792.
-- CI: https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/runs/46151048374
+- Report: `docs/PHASE_2_REPORT.md`
 
-## 2.1 Phase 3 probe evidence
+### Phase 3 — placement-first assembly
+- Schema/compiler: `docs/schemas/assembly_spec.{md,json}`, `compiler/assembly_*.py`
+- Bridge/tools: `bridge/FreeCADMCPBridge/assembly.py`, `tools/assembly_tools.py`
+- Acceptance: `scripts/acceptance_phase3.py` → `PHASE_3_ACCEPTANCE_OK`
+- Report: `docs/PHASE_3_REPORT.md`
+- Native joints remain deferred; `backend="native"` is rejected.
 
-- Plan: `docs/PHASE_3_PLAN.md` (API, placement fallback, selectors, decision rule, tests, forks)
-- Raw probe: `docs/phase3_probe.log`; script: `scripts/dev/phase3_probe.py`
-- Commit: `a33799a`
-- Finding: native `JointGroup`/`App::FeaturePython` joints construct, but headless `solve()` returns 0 with no placement change; direct Placement works.
-- Provisional decision: placement-first; native deferred to 3.5 behind a movement assertion.
+### Phase 4 — declarative TechDraw
+- Schema/compiler: `docs/schemas/drawing_spec.{md,json}`, `compiler/drawing_*.py`
+- Bridge/tools: `bridge/FreeCADMCPBridge/drawing.py`, `tools/drawing_tools.py`
+- Acceptance: `scripts/acceptance_phase4.py` → `PHASE_4_ACCEPTANCE_OK` (headless + offscreen GUI)
+- Report: `docs/PHASE_4_REPORT.md`
+- PDF/SVG require GUI; dimensions are best-effort `partial`.
 
-## 3. Phase 2 decisions
+### Phase 5 — packaging / examples
+- `scripts/setup.ps1`, `scripts/start.ps1`, `scripts/start_gui.ps1`, `scripts/gui_bridge.py`
+- `examples/README.md` + `examples/specs/{plate,riser,assembly,drawing}.json`
+- `tests/test_examples.py`
+- Report: `docs/PHASE_5_REPORT.md`
 
-- FeatureSpec has a `sketches` array (name/plane/geometry/constraints) so `sketch:<name>` resolves without raw topology.
-- Compiler validates Schema → selectors → feasibility before producing the bridge payload.
-- Bridge executes only the compiled payload; raw Face/Edge indices are not public input.
-- `model_create` creates one PartDesign Body per call; multi-body/reuse is Phase 3 work.
-- Fillet/chamfer selectors `all_vertical_edges` / `all_vertical_edges_of_hole`; a 0-edge match now returns `OPERATION_FAILED` with alternatives.
-- `model_modify` is not in Phase 2; deferred.
+## 4. Decisions / limitations
 
-## 4. Context governance notes
-
-- The Phase 2 sub-agent task book budget was 40 tools / 12 iterations / 120k tokens / 30 min; actual usage was ~49 iterations and ~4.8M input tokens. The task was too coarse.
-- Future waves: split into smaller task books (selector/compiler / bridge builder / tools+tests), cap at ~20 tools, and require diff summaries instead of full-file reads.
-- Main window keeps only phase progress, decisions, and evidence pointers; full logs stay in files.
-- The Qwen Phase 2 design call at xhigh exceeded the practical wait window and was stopped; it did not block implementation. A compact Qwen review can be run on the Phase 2 summary if needed.
+- Declarative Schema → compiler → bridge payload is the only main path; no arbitrary script execution.
+- Public assembly/drawing inputs never expose raw Face/Edge indices.
+- `model_create` creates one PartDesign Body per call; multi-body reuse is future work.
+- `model_modify` is not implemented (deferred).
+- Native Assembly solver is inert in the probe; only enable after a movement assertion.
+- TechDraw headless cannot project model edges; DXF alone is not a complete drawing.
+- PDF/SVG export uses `TechDrawGui` in GUI mode; headless returns `GUI_REQUIRED`.
 
 ## 5. Next actions
 
-1. Phase 2 is committed/pushed (`f5c4f11`) and CI is green (`46151048374`).
-2. Phase 3 probe/plan is committed/pushed (`a33799a`); decision is **placement-first** (provisional, reversible).
-3. 3A: AssemblySpec schema + placement compiler/selectors + unit tests (no FreeCAD).
-4. 3B: bridge `assembly.*` handlers + MCP tools + tests.
-5. 3C: real MCP stdio acceptance + Phase 3 report; native spike deferred to 3.5.
-6. Add the deferred single-flight/concurrency test before Phase 3 writes.
+1. Commit/push Phase 5 and verify CI.
+2. Optional Phase 3.5 native Assembly spike (key product fork).
+3. Optional `model_modify` for incremental natural-language edits.
+4. Optional richer dimensioning (hole diameter/radius, explicit dimension list) and multi-sheet drawings.

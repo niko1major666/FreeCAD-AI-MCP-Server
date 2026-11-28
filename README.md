@@ -54,8 +54,8 @@ Phase 4 的尺寸标注是 best-effort，始终报告 `partial` 覆盖，不伪�
 | `docs://architecture-prompt` | 架构规格 |
 | `docs://bridge-contract` | bridge 契约 |
 | `schema://feature` | `FeatureSpec` Schema（Phase 2 已实现） |
-| `schema://assembly` | `AssemblySpec` Schema（Phase 3 编译器） |
-| `schema://drawing` | `DrawingSpec` Schema（Phase 4 编译器） |
+| `schema://assembly` | `AssemblySpec` Schema（Phase 3 已实现） |
+| `schema://drawing` | `DrawingSpec` Schema（Phase 4 已实现） |
 
 ## 4. 快速开始（Windows，headless 默认）
 
@@ -63,32 +63,27 @@ Phase 4 的尺寸标注是 best-effort，始终报告 `partial` 覆盖，不伪�
 
 ```powershell
 cd D:\cline桌面端\FreeCAD-AI-MCP-Server
+.\scripts\setup.ps1
+```
+
+`setup.ps1` 创建 `.venv`、安装 `.[dev]` 并运行 pytest；加 `-InstallBridge` 可同时把 GUI addon
+安装到 `%APPDATA%\FreeCAD\Mod`。等价的底层命令：
+
+```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\python.exe -m pytest -q
 ```
 
 ### 4.2 启动 headless bridge
 
 ```powershell
-# 终端 A：无界面 FreeCAD + bridge
-D:\freecad\bin\freecadcmd.exe bridge\headless_bridge.py
+.\scripts\start.ps1
+# 或打开样例文档：
+.\scripts\start.ps1 -Open D:\models\sample.FCStd
 ```
 
-或打开一个样例文档（用环境变量传参，避免 FreeCADCmd 把 `--open` 当成自己的选项）：
-
-```powershell
-$env:FREECAD_MCP_OPEN = 'D:\models\sample.FCStd'
-D:\freecad\bin\freecadcmd.exe bridge\headless_bridge.py
-```
-
-或使用辅助脚本：
-
-```powershell
-.\scripts\run_headless_bridge.ps1 -Open D:\models\sample.FCStd
-```
-
-状态文件写入 `%APPDATA%\FreeCAD\FreeCADMCPBridge\bridge.json`（包含 host/port/token/backend）。
+底层命令是 `freecadcmd bridge\headless_bridge.py`。状态文件写入
+`%APPDATA%\FreeCAD\FreeCADMCPBridge\bridge.json`（包含 host/port/token/backend）。
 
 ### 4.3 在 Cline 中配置
 
@@ -110,14 +105,28 @@ D:\freecad\bin\freecadcmd.exe bridge\headless_bridge.py
 
 重载 MCP 连接后调用 `bridge_ping` / `document_list`。
 
-### 4.4 GUI 模式（可选）
+### 4.4 GUI 模式（PDF/SVG 出图）
+
+直接启动仓库内的 GUI bridge（无需安装 addon）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\install_bridge.ps1 -Force
+.\scripts\start_gui.ps1
 ```
 
-重启 FreeCAD → 选择 **FreeCAD MCP** 工作台 → 点击 **Start MCP Bridge**。
-状态文件中的 `backend` 会是 `gui`；MCP server 不需要改配置，只需重新读取状态文件（或调用 `bridge_ping` 触发重连）。
+或安装 addon 后从 FreeCAD 工作台启动：
+
+```powershell
+.\scripts\setup.ps1 -InstallBridge
+# 重启 FreeCAD → 选择 FreeCAD MCP 工作台 → Start MCP Bridge
+```
+
+状态文件中的 `backend` 会是 `gui`；MCP server 不需要改配置，只需重新读取状态文件（或调用
+`bridge_ping` 触发重连）。PDF/SVG 导出必须使用 GUI backend；headless 返回 `GUI_REQUIRED`。
+
+### 4.5 自然语言示例
+
+`examples/README.md` 提供三条完整示例（建模带孔板、装配立板、A4 三视图 PDF）及自然语言 →
+工具映射；JSON 规格在 `examples/specs/`，并由 `tests/test_examples.py` 持续校验。
 
 ## 5. 验收
 
@@ -171,7 +180,8 @@ src/freecad_ai_mcp/       MCP server（stdio）+ 桥接客户端 + 只读工具 
 bridge/FreeCADMCPBridge/  FreeCAD 侧 bridge（GUI addon + 共享操作）
 bridge/headless_bridge.py headless 入口（freecadcmd）
 docs/                     规格、差距分析、Phase 计划/报告、schema、bridge 契约
-tests/                    pytest（协议/配置/工具转发）
+examples/                 自然语言示例与可校验的 JSON 规格
+tests/                    pytest（协议/配置/工具转发/编译器/示例）
 scripts/                  安装、headless/GUI 启动、Phase 1–4 验收
 prototype/                规格之前的原型（仅参考，不是交付物）
 ```
@@ -184,7 +194,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 2 | `FeatureSpec` + 编译器（prismatic） | 已完成 |
 | 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 已完成（placement-first；原生 3.5 待定） |
 | 4 | `DrawingSpec` + TechDraw + ISO 比例 + PDF | 已完成（尺寸 partial；PDF/SVG 需 GUI） |
-| 5 | 打包、示例、一条命令启动 | 下一步 |
+| 5 | 打包、示例、一条命令启动 | 已完成 |
 
 ## 8. 本机探测结论
 

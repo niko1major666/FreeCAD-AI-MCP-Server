@@ -1,0 +1,28 @@
+{
+  "name": "plate",
+  "type": "prismatic",
+  "parameters": {"length": 100, "width": 60, "height": 12},
+  "base_plane": "XY",
+  "sketches": [
+    {
+      "name": "base_profile",
+      "plane": "XY",
+      "geometry": [
+        {"kind": "rectangle", "center": [0, 0], "width": 100, "height": 60}
+      ]
+    },
+    {
+      "name": "center_hole",
+      "plane": "XY",
+      "geometry": [
+        {"kind": "circle", "center": [0, 0], "radius": 4.25}
+      ],
+      "constraints": [{"kind": "diameter", "geometry": 0, "value": 8.5}]
+    }
+  ],
+  "operations": [
+    {"op": "pad", "sketch": "sketch:base_profile", "length": 12},
+    {"op": "pocket", "sketch": "sketch:center_hole", "depth": 12, "through_all": true}
+  ],
+  "output": "plate"
+}

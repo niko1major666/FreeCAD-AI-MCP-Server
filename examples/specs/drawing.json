@@ -1,0 +1,13 @@
+{
+  "source": "plate",
+  "template": "A4_landscape",
+  "views": [
+    {"type": "front"},
+    {"type": "top"},
+    {"type": "right"},
+    {"type": "isometric"}
+  ],
+  "scale": "auto",
+  "dimensions": "auto",
+  "output": {"format": "pdf", "path": "D:\\models\\plate.pdf"}
+}
