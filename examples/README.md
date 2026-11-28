@@ -209,6 +209,33 @@ Agent 生成 [`specs/loft.json`](specs/loft.json)：两个 XY sketch 分别 `off
 最终对象是 `final`（Part::Cut），`features=["merged","final"]`；不能对 boolean 结果调用
 `model_modify`。
 
+## 示例 10：显式尺寸与多页图纸
+
+自然语言：
+
+> 给双孔板出 A4 横向三视图，标出总长、总宽和两个孔的直径；再单独出一张 A4 纵向俯视图。
+
+使用 [`specs/drawing_explicit.json`](specs/drawing_explicit.json)：
+
+```json
+{
+  "source": "plate_two_holes",
+  "template": "A4_landscape",
+  "views": [{"type": "front"}, {"type": "top"}, {"type": "right"}],
+  "dimensions": "explicit",
+  "dimension_requests": [
+    {"view": "front", "kind": "length"},
+    {"view": "front", "kind": "width"},
+    {"view": "top", "kind": "diameter"}
+  ],
+  "output": {"format": "pdf", "path": "D:\\models\\plate_two_holes.pdf"}
+}
+```
+
+`drawing_create` 返回 `dimensions_detail`（含 `100.0 mm`、`12.0 mm`、`8.5 mm`）。
+再次调用 `drawing_create`（A4_portrait / top / dimensions=none）得到第二页；`drawing_inspect`
+返回两个页面。PDF/SVG 需要 GUI bridge；多页可按页分别 `drawing_export`。
+
 ## 使用 MCP Prompts 快速开始
 
 支持 Prompts 的客户端可直接选择：

@@ -123,6 +123,44 @@ def test_explicit_position_and_outside_sheet_warning():
     assert any(warning.startswith(WARN_VIEW_OUTSIDE_SHEET) for warning in plan.warnings)
 
 
+def test_explicit_dimension_requests_are_normalised():
+    data = spec(
+        dimensions="explicit",
+        dimension_requests=[
+            {"view": "Front", "kind": "length"},
+            {"view": "top", "kind": "diameter", "all": False},
+        ],
+    )
+    plan = compile_drawing(data, geometry=geometry())
+    assert plan.dimension_requests == [
+        {"view": "front", "kind": "length", "all": True},
+        {"view": "top", "kind": "diameter", "all": False},
+    ]
+    assert plan.payload()["dimension_requests"] == plan.dimension_requests
+
+
+def test_explicit_dimension_request_unknown_view_is_rejected():
+    data = spec(
+        dimensions="explicit",
+        dimension_requests=[{"view": "side", "kind": "length"}],
+    )
+    error = expect_error(data, "DRAWING_DIMENSION_VIEW_UNKNOWN", geometry=geometry())
+    assert "front" in error.details["available"]
+
+
+def test_explicit_dimensions_require_requests():
+    expect_error(spec(dimensions="explicit"), "DRAWING_SCHEMA_INVALID", geometry=geometry())
+
+
+def test_dimension_requests_are_ignored_for_auto():
+    plan = compile_drawing(
+        spec(dimension_requests=[{"view": "front", "kind": "length"}]),
+        geometry=geometry(),
+    )
+    assert plan.dimension_requests == []
+    assert any("DIMENSION_REQUESTS_IGNORED" in warning for warning in plan.warnings)
+
+
 def test_payload_is_bridge_ready_and_topology_free():
     payload = compile_drawing(spec(), geometry=geometry()).payload()
     assert set(payload) == {
@@ -135,6 +173,7 @@ def test_payload_is_bridge_ready_and_topology_free():
         "scale_source",
         "views",
         "dimensions",
+        "dimension_requests",
         "output",
         "warnings",
     }

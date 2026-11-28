@@ -68,6 +68,17 @@ def test_example_two_holes_spec_compiles():
     assert plan.operations[1]["sketch"] == "two_holes"
 
 
+def test_example_explicit_drawing_spec_compiles():
+    plan = compile_drawing(load("drawing_explicit.json"), geometry={"size": [100, 60, 12]})
+    assert plan.dimensions == "explicit"
+    assert plan.dimension_requests == [
+        {"view": "front", "kind": "length", "all": True},
+        {"view": "front", "kind": "width", "all": True},
+        {"view": "top", "kind": "diameter", "all": True},
+    ]
+    assert plan.payload()["dimension_requests"] == plan.dimension_requests
+
+
 def test_example_drawing_spec_compiles_with_iso_scale():
     plan = compile_drawing(load("drawing.json"), geometry={"size": [100, 60, 12]})
     assert plan.selected_scale == "1:1"

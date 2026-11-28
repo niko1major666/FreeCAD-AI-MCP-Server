@@ -32,6 +32,8 @@ MCP 工具失败时返回 `isError`，`data` 含 `code`、`message`、`suggestio
 | `LOFT_SECTIONS_INVALID` | section 重复/为空或 closed 不足 3 层 | 检查 profile/sections；closed 至少 3 个截面 |
 | `BOOLEAN_FORWARD_REFERENCE` | boolean 引用了后续结果 | 按创建顺序排列 fuse/common/cut |
 | `BOOLEAN_SOURCES_INVALID` | 布尔源为空/重复/自我/结果名重复 | `fuse/common` ≥2 个对象；`cut` 的 base 不能在 tools 中；结果名唯一 |
+| `DRAWING_DIMENSION_REQUEST_INVALID` | explicit 缺少/非法 dimension_requests | 提供 `[{view,kind}]`，kind ∈ longest/length/width/diameter/radius/chain |
+| `DRAWING_DIMENSION_VIEW_UNKNOWN` | 尺寸请求引用了不存在的视图 | 用 views[] 中的 type/label（front/top/right…） |
 | `TYPE_OPERATION_MISMATCH` | 类型与操作不匹配 | prismatic 用 pad/pocket；revolved 用 revolve；boolean 用 fuse/common/cut |
 
 ## 3. AssemblySpec / 装配

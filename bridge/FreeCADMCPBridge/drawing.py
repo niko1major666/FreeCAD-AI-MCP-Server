@@ -364,48 +364,147 @@ def drawing_geometry(ctx, params):
         "objects_modified": [],
     }
 
-def _apply_dimensions(doc, page, view_records: list[dict], dimensions: str, features: list[str], warnings: list[str]):
+def _all_edges(view) -> list:
+    edges = []
+    try:
+        for index in range(256):
+            try:
+                edges.append(view.getEdgeByIndex(index))
+            except Exception:
+                break
+    except Exception:
+        return []
+    return edges
+
+
+def _curve_type(edge) -> str:
+    try:
+        return str(edge.Curve.TypeId)
+    except Exception:
+        return ""
+
+
+def _add_dimension(
+    doc,
+    page,
+    view,
+    edge_index: int,
+    dim_type: str,
+    label: str,
+    record: dict,
+    created: list[str],
+    applied: list[str],
+    detail: list[dict],
+    warnings: list[str],
+) -> bool:
+    try:
+        dim = doc.addObject(_DIMENSION_TYPE, _unique_name(doc, f"{view.Name}_Dim"))
+        page.addView(dim)
+        dim.Type = dim_type
+        dim.References2D = [(view, f"Edge{edge_index}")]
+        dim.Label = label
+        doc.recompute()
+        state = list(getattr(dim, "State", []) or [])
+        if "Up-to-date" not in state:
+            warnings.append(f"DIMENSION_NOT_UPDATED:{view.Label}:{label}")
+            doc.removeObject(dim.Name)
+            return False
+        try:
+            text = dim.getText()
+        except Exception:
+            text = ""
+        applied.append(label)
+        detail.append({"view": record["type"], "kind": dim_type.lower(), "label": label, "text": text})
+        record.setdefault("dimensions", []).append(
+            {"name": dim.Name, "label": label, "text": text, "kind": dim_type.lower()}
+        )
+        created.append(dim.Name)
+        return True
+    except Exception as exc:
+        warnings.append(f"DIMENSION_FAILED:{view.Label}:{label}:{exc}")
+        return False
+
+
+def _apply_dimensions(
+    doc,
+    page,
+    view_records: list[dict],
+    dimensions: str,
+    requests: list[dict],
+    features: list[str],
+    warnings: list[str],
+):
     if dimensions == "none":
-        return "none", [], [], []
+        return "none", [], [], [], []
     applied: list[str] = []
+    detail: list[dict] = []
     uncovered = sorted(set(features + ["all_model_features"]))
     dim_warnings: list[str] = []
     if not bool(FreeCAD.GuiUp):
         dim_warnings.append("DIMENSIONING_REQUIRES_GUI")
-        return "partial", applied, uncovered, dim_warnings
+        return "partial", applied, uncovered, dim_warnings, detail
     created: list[str] = []
     for record in view_records:
         view = record["object"]
-        try:
-            edges = _visible_edges(view)
-        except Exception:
-            edges = []
+        _visible_edges(view)  # wait for TechDraw's async HLR projection
+        edges = _all_edges(view)
         if not edges:
             dim_warnings.append(f"VIEW_GEOMETRY_UNAVAILABLE:{view.Label}")
             continue
-        index = max(range(len(edges)), key=lambda item: float(edges[item].Length))
-        try:
-            dim = doc.addObject(_DIMENSION_TYPE, _unique_name(doc, f"{view.Name}_Dim"))
-            page.addView(dim)
-            dim.Type = "Distance"
-            dim.References2D = [(view, f"Edge{index}")]
-            dim.Label = f"{view.Label} length"
-            doc.recompute()
-            state = list(getattr(dim, "State", []) or [])
-            if "Up-to-date" not in state:
-                dim_warnings.append(f"DIMENSION_NOT_UPDATED:{view.Label}")
-                doc.removeObject(dim.Name)
+        line_indices = [index for index, edge in enumerate(edges) if _curve_type(edge) == "Part::GeomLine"]
+        circle_indices = [index for index, edge in enumerate(edges) if _curve_type(edge) == "Part::GeomCircle"]
+
+        def add_line(kind_label: str, index: int):
+            _add_dimension(
+                doc, page, view, index, "Distance", f"{record['type']}_{kind_label}",
+                record, created, applied, detail, dim_warnings,
+            )
+
+        def add_circle(kind: str, index: int):
+            dim_type = "Diameter" if kind == "diameter" else "Radius"
+            _add_dimension(
+                doc, page, view, index, dim_type, f"{record['type']}_{kind}_{index}",
+                record, created, applied, detail, dim_warnings,
+            )
+
+        if dimensions == "auto":
+            if line_indices:
+                longest = max(line_indices, key=lambda item: float(edges[item].Length))
+                add_line("length", longest)
+            for index in circle_indices:
+                add_circle("diameter", index)
+            continue
+
+        for request in requests:
+            if request.get("view") != record["type"]:
                 continue
-            try:
-                text = dim.getText()
-            except Exception:
-                text = ""
-            applied.append(f"{record['type']}_length")
-            record["dimension"] = {"name": dim.Name, "text": text}
-            created.append(dim.Name)
-        except Exception as exc:
-            dim_warnings.append(f"DIMENSION_FAILED:{view.Label}:{exc}")
-    return "partial", applied, uncovered, dim_warnings
+            kind = request.get("kind")
+            all_edges = bool(request.get("all", True))
+            if kind in {"longest", "length"} and line_indices:
+                longest = max(line_indices, key=lambda item: float(edges[item].Length))
+                add_line("length", longest)
+            elif kind == "width" and line_indices:
+                shortest = min(line_indices, key=lambda item: float(edges[item].Length))
+                add_line("width", shortest)
+            elif kind in {"diameter", "radius"} and circle_indices:
+                targets = circle_indices if all_edges else circle_indices[:1]
+                for index in targets:
+                    add_circle(kind, index)
+            elif kind == "chain" and line_indices:
+                seen: set[float] = set()
+                for index in line_indices:
+                    length = round(float(edges[index].Length), 3)
+                    if length in seen:
+                        continue
+                    seen.add(length)
+                    add_line(f"chain_{len(seen)}", index)
+                    if not all_edges:
+                        break
+            else:
+                dim_warnings.append(f"DIMENSION_TARGET_UNAVAILABLE:{record['type']}:{kind}")
+    if not applied:
+        dim_warnings.append("DIMENSIONS_PARTIAL")
+    return "partial", applied, uncovered, dim_warnings, detail
 
 
 @method("drawing.create")
@@ -496,13 +595,19 @@ def drawing_create(ctx, params):
     doc.recompute()
 
     features = _source_features(source_objects)
-    dimensioning, applied, uncovered, dim_warnings = _apply_dimensions(
-        doc, page, view_records, dimensions, features, warnings
+    dimensioning, applied, uncovered, dim_warnings, dimension_detail = _apply_dimensions(
+        doc,
+        page,
+        view_records,
+        dimensions,
+        payload.get("dimension_requests") or [],
+        features,
+        warnings,
     )
     for record in view_records:
-        dimension = record.pop("dimension", None)
-        if dimension and dimension.get("name"):
-            created.append(dimension["name"])
+        for dimension in record.get("dimensions", []):
+            if dimension.get("name"):
+                created.append(dimension["name"])
         try:
             record["edges"] = len(_visible_edges(record["object"], timeout=1.0))
         except Exception:
@@ -528,6 +633,7 @@ def drawing_create(ctx, params):
         "scale_source": str(payload.get("scale_source") or "auto"),
         "dimensioning": dimensioning,
         "dimensions_applied": applied,
+        "dimensions_detail": dimension_detail,
         "features_uncovered": uncovered,
         "output": output,
         "warnings": warnings,

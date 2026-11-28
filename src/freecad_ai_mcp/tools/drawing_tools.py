@@ -100,6 +100,8 @@ def _prepare(spec: dict[str, Any], bridge, document: str | None, *, dry_run: boo
     )
     plan.warnings = _dedupe(list(plan.warnings) + list(geometry_envelope.get("warnings") or []))
     return plan, geometry_envelope
+
+
 def register(mcp, bridge) -> None:
     @mcp.tool()
     def drawing_create(spec: dict[str, Any], document: str | None = None, dry_run: bool = False) -> dict:
@@ -109,16 +111,20 @@ def register(mcp, bridge) -> None:
           - spec: a DrawingSpec object (see resource schema://drawing). Source is an existing
             part Body/Feature or an assembly container; views use semantic directions
             (front, top, right, left, rear, bottom, isometric); scale is auto or an ISO 5455
-            ratio; output declares pdf/svg/dxf and path.
+            ratio; dimensions is none/auto/explicit; explicit requires dimension_requests
+            [{view, kind, all}] (kind: longest/length/width/diameter/radius/chain); output
+            declares pdf/svg/dxf and path.
           - document: optional document Name; defaults to the active document.
           - dry_run: when true the spec is compiled and returned without touching FreeCAD.
         Preconditions: the source object exists and has a valid shape bbox; bridge reachable.
         Pipeline: JSON Schema validation, bridge bbox inspection, ISO scale selection, grid
-        layout, then TechDraw page/template/view creation in FreeCAD.
+        layout, then TechDraw page/template/view creation and GUI dimension application.
         Returns: the standard MCP envelope with data {page, views, selected_scale,
-        scale_source, dimensioning, dimensions_applied, features_uncovered, output}.
+        scale_source, dimensioning, dimensions_applied, dimensions_detail, features_uncovered,
+        output}.
         Typical failures: DRAWING_SCHEMA_INVALID, DRAWING_SCALE_OVERFLOW, DRAWING_OUTPUT_EXTENSION,
-        NOT_FOUND, CONNECTION_FAILED.
+        DRAWING_DIMENSION_REQUEST_INVALID, DRAWING_DIMENSION_VIEW_UNKNOWN, NOT_FOUND,
+        CONNECTION_FAILED.
         Dimensions are best-effort and report partial coverage; complete dimensioning is never claimed.
         """
         plan, _geometry = _prepare(spec, bridge, document, dry_run=dry_run)

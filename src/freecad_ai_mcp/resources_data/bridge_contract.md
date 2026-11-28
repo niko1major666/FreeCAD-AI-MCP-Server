@@ -527,6 +527,17 @@ Body Name/Label/Placement 不变，因此 assembly/drawing 对 Body 的引用保
 - 多孔：一个 pocket sketch 可包含多个 circle；`model_modify` 的 hole_diameter/radius 同步该 pocket
   sketch 内全部 circle。
 
+### 4.22 尺寸与多页（Phase 10）
+
+- `drawing.create` payload 可带 `dimension_requests[{view,kind,all}]`。GUI 下：
+  - `auto`：最长线边 Distance + 所有投影圆 Diameter。
+  - `explicit`：按请求施加 `longest/length/width/diameter/radius/chain`。
+  - 通过 `view.getEdgeByIndex(i)` 读取全部投影边（`getVisibleEdges()` 只含轮廓，孔圆需用前者）。
+- 响应新增 `dimensions_detail[{view,kind,label,text}]`；每个 view 的 `dimensions[]` 列出生效尺寸。
+- `dimensioning` 始终 `"partial"`；headless 返回 `DIMENSIONING_REQUIRES_GUI`，不伪造尺寸。
+- 多页：每次 `drawing.create` 创建独立 page（同名自动后缀）；`drawing.inspect` 列出全部 page；
+  `drawing.export` 按 page 逐页导出。没有跨页单 PDF 的隐式合并。
+
 ## 5. MCP 工具信封与命名映射
 
 MCP 工具不直接返回 bridge 的原始 payload，而是统一包一层：

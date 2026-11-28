@@ -1,6 +1,6 @@
 # FreeCAD AI 操作层 MCP Server
 
-> **Phase 9：建模深度（lofted / 多孔 / 链式 boolean）**。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图、Prompts/Resources、示例与一键启动。
+> **Phase 10：出图深度（显式线性/孔径尺寸 + 多页）**。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图、Prompts/Resources、示例与一键启动。
 
 ## 1. 架构
 
@@ -40,7 +40,7 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `assembly_solve` | placement 重放校验 / native 调用 AssemblyObject.solve |
 | `assembly_inspect` | 返回装配的零件、joint 记录、placement 与 solver 状态 |
 | `assembly_list` | 列出文档中的装配容器 |
-| `drawing_create` | 编译 DrawingSpec：ISO 比例、视图布局、TechDraw 页面/视图/尺寸 |
+| `drawing_create` | 编译 DrawingSpec：ISO 比例、视图布局、TechDraw 页面/视图；auto/显式线性+孔径尺寸 |
 | `drawing_export` | 导出页面为 PDF/SVG/DXF（PDF/SVG 需 GUI；headless 返回 GUI_REQUIRED） |
 | `drawing_inspect` | 返回页面、视图、比例、尺寸、输出文件与最后导出信息 |
 
@@ -62,7 +62,7 @@ Phase 6 的 `model_modify` 保留 Body Name/Placement，便于装配/出图引�
 | `schema://drawing` | `DrawingSpec` Schema（Phase 4 已实现） |
 | `docs://error-codes` | 错误码 → 修复指南（`docs/ERRORS.md`） |
 | `examples://readme` | 三条建模/装配/出图 + 增量修改示例 |
-| `examples://specs` | 示例 JSON 规格（plate/riser/assembly/drawing/bushing/boolean_fuse/loft/plate_two_holes） |
+| `examples://specs` | 示例 JSON 规格（plate/riser/assembly/drawing/drawing_explicit/bushing/boolean_fuse/loft/plate_two_holes） |
 
 ## 3.1 MCP Prompts
 
@@ -243,6 +243,16 @@ Phase 9（建模深度）：
 `fuse -> cut` 链式 boolean（最终体积 7875），并覆盖混合平面/前向引用负路径。预期最后一行
 `PHASE_9_ACCEPTANCE_OK`。详见 `docs/PHASE_9_REPORT.md`。
 
+Phase 10（出图深度）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase10.py
+```
+
+GUI/offscreen bridge 下对双孔板施加 front length/width + top diameter 尺寸，导出 PDF
+（约 259 KB）；再创建 A4 portrait 第二页并导出 DXF，`drawing_inspect` 返回两页。预期最后一行
+`PHASE_10_ACCEPTANCE_OK`。详见 `docs/PHASE_10_REPORT.md`。
+
 ## 6. 仓库结构
 
 ```text
@@ -270,6 +280,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 7 | `FeatureSpec` revolved + boolean（fuse/common/cut） | 已完成 |
 | 8 | Prompts / Resources / 错误码 / 可用性 | 已完成 |
 | 9 | lofted / 多孔 / 链式 boolean | 已完成 |
+| 10 | 显式尺寸（线性/孔径）+ 多页出图 | 已完成 |
 
 ## 8. 本机探测结论
 

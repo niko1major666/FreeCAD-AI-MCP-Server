@@ -98,6 +98,41 @@
       "path": "D:\\models\\plate.pdf"
     }
   },
+  "drawing_explicit": {
+    "source": "plate_two_holes",
+    "template": "A4_landscape",
+    "views": [
+      {
+        "type": "front"
+      },
+      {
+        "type": "top"
+      },
+      {
+        "type": "right"
+      }
+    ],
+    "scale": "auto",
+    "dimensions": "explicit",
+    "dimension_requests": [
+      {
+        "view": "front",
+        "kind": "length"
+      },
+      {
+        "view": "front",
+        "kind": "width"
+      },
+      {
+        "view": "top",
+        "kind": "diameter"
+      }
+    ],
+    "output": {
+      "format": "pdf",
+      "path": "D:\\models\\plate_two_holes.pdf"
+    }
+  },
   "loft": {
     "name": "transition",
     "type": "lofted",

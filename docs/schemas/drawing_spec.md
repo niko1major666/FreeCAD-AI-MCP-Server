@@ -77,15 +77,27 @@
 ## 4. 尺寸标注策略
 
 - `dimensions: "none"`：只出视图。
-- `dimensions: "auto"`：
-  - 简单零件（轴、板、孔、台阶）：尝试完整标注；
-  - 复杂零件：返回 `"dimensioning": "partial"`，列出 `dimensions_applied` 与 `features_uncovered`；
-  - 禁止声称 `"dimensioning": "complete"`，除非实际覆盖了所有可标注特征。
-- `dimensions: "explicit"`：Phase 4 可接受一个受控的尺寸列表（长度、直径、间距），仍需校验可施加性。
+- `dimensions: "auto"`：GUI 下每个视图对最长 `Part::GeomLine` 施加 Distance，并对所有投影圆
+  （`getEdgeByIndex` 的 `Part::GeomCircle`）施加 Diameter；返回 `"dimensioning": "partial"`、
+  `dimensions_applied`、`dimensions_detail` 与 `features_uncovered`。
+- `dimensions: "explicit"`：必须提供 `dimension_requests`：
+  ```json
+  [
+    {"view": "front", "kind": "length"},
+    {"view": "front", "kind": "width"},
+    {"view": "top", "kind": "diameter", "all": true}
+  ]
+  ```
+  `kind`：`longest`/`length`（最长线边）、`width`（最短线边）、`diameter`/`radius`（投影圆）、
+  `chain`（按唯一线边长度逐个施加 Distance）。`view` 接受视图 type 或 label。
+- 禁止声称 `"dimensioning": "complete"`；Phase 10 最多返回 `"partial"`。
+- GUI 下通过 `getEdgeByIndex`（不是只含轮廓的 `getVisibleEdges`）读取孔圆；headless 不伪造尺寸，
+  附 `DIMENSIONING_REQUIRES_GUI`。
 
-实现：Phase 4 的 `auto` / `explicit` 都是 best-effort。GUI 模式下每个视图对最长可见边施加一个
-Distance 尺寸，返回 `dimensioning: "partial"`、`dimensions_applied` 与 `features_uncovered`；
-headless 下不伪造尺寸，附 `DIMENSIONING_REQUIRES_GUI`。绝不返回 `"complete"`。
+## 4.1 多页
+
+每次 `drawing_create` 生成独立页面（同名自动加后缀）；`drawing_inspect` 返回文档内全部页面，
+`drawing_export` 按 page Name 逐页导出。多页共享同一 source，模板/视图/尺寸可分别声明。
 
 ## 5. 返回结构
 
@@ -101,11 +113,14 @@ headless 下不伪造尺寸，附 `DIMENSIONING_REQUIRES_GUI`。绝不返回 `"c
   "selected_scale": "1:2",
   "scale_source": "auto",
   "dimensioning": "partial",
-  "dimensions_applied": ["overall_length", "overall_width", "hole_diameter"],
-  "features_uncovered": ["fillet_radius"],
+  "dimensions_applied": ["front_length", "front_width", "top_diameter_4"],
+  "dimensions_detail": [
+    {"view": "front", "kind": "distance", "label": "front_length", "text": "100.0 mm"}
+  ],
+  "features_uncovered": ["all_model_features"],
   "output": {"format": "pdf", "path": "D:\\models\\mounting_plate.pdf", "bytes": 123456},
-  "warnings": ["TechDraw PDF export requires GUI in this FreeCAD build."],
-  "next_actions": ["drawing_inspect"]
+  "warnings": ["DRAWING_DIMENSIONS_PARTIAL"],
+  "next_actions": ["drawing_export", "drawing_inspect"]
 }
 ```
 

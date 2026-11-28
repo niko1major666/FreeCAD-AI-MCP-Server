@@ -34,10 +34,22 @@
       "type": "string",
       "enum": ["auto", "none", "explicit"],
       "default": "auto",
-      "description": "none = no annotations; auto/explicit are best-effort and must report partial coverage rather than fake completeness."
+      "description": "none = no annotations; auto applies overall + hole diameters; explicit uses dimension_requests."
+    },
+    "dimension_requests": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {"$ref": "#/$defs/dimension_request"},
+      "description": "Controlled explicit dimension requests (required when dimensions='explicit')."
     },
     "output": {"$ref": "#/$defs/output"}
   },
+  "allOf": [
+    {
+      "if": {"required": ["dimensions"], "properties": {"dimensions": {"const": "explicit"}}},
+      "then": {"required": ["dimension_requests"]}
+    }
+  ],
   "$defs": {
     "view": {
       "type": "object",
@@ -53,6 +65,23 @@
           "default": "auto",
           "pattern": "^(auto|[0-9]+(?:\\.[0-9]+)?,[0-9]+(?:\\.[0-9]+)?)$",
           "description": "auto layout, or explicit page coordinates in mm as 'x,y'."
+        }
+      }
+    },
+    "dimension_request": {
+      "type": "object",
+      "required": ["view", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "view": {"type": "string", "minLength": 1, "description": "View type or label, e.g. top / Front."},
+        "kind": {
+          "type": "string",
+          "enum": ["longest", "length", "width", "diameter", "radius", "chain"]
+        },
+        "all": {
+          "type": "boolean",
+          "default": true,
+          "description": "For diameter/radius/chain, apply to all matching edges."
         }
       }
     },

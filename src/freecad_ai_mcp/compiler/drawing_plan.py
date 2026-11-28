@@ -36,11 +36,16 @@ DRAWING_SCALE_OVERFLOW = "DRAWING_SCALE_OVERFLOW"
 DRAWING_TEMPLATE_INVALID = "DRAWING_TEMPLATE_INVALID"
 DRAWING_OUTPUT_EXTENSION = "DRAWING_OUTPUT_EXTENSION"
 DRAWING_DIMENSIONS_UNSUPPORTED = "DRAWING_DIMENSIONS_UNSUPPORTED"
+DRAWING_DIMENSION_REQUEST_INVALID = "DRAWING_DIMENSION_REQUEST_INVALID"
+DRAWING_DIMENSION_VIEW_UNKNOWN = "DRAWING_DIMENSION_VIEW_UNKNOWN"
 
 WARN_GEOMETRY_UNAVAILABLE = "DRAWING_GEOMETRY_UNAVAILABLE"
 WARN_DIMENSIONS_PARTIAL = "DRAWING_DIMENSIONS_PARTIAL"
 WARN_VIEW_OUTSIDE_SHEET = "DRAWING_VIEW_OUTSIDE_SHEET"
 WARN_SCALE_OVERFLOW = "DRAWING_SCALE_OVERFLOW_WARNING"
+WARN_DIMENSION_REQUESTS_IGNORED = "DRAWING_DIMENSION_REQUESTS_IGNORED"
+
+DIMENSION_KINDS = ("longest", "length", "width", "diameter", "radius", "chain")
 
 
 class DrawingCompileError(ValueError):
@@ -126,6 +131,62 @@ def _normalise_output(raw: Any) -> dict:
     return {"format": fmt, "path": path}
 
 
+def _normalise_dimension_requests(raw_requests: Any, views: list[dict], dimensions: str) -> tuple[list[dict], list[str]]:
+    warnings: list[str] = []
+    if raw_requests is None:
+        raw_requests = []
+    if not isinstance(raw_requests, list):
+        raise DrawingCompileError(
+            DRAWING_DIMENSION_REQUEST_INVALID,
+            "dimension_requests must be an array.",
+        )
+    if dimensions != "explicit":
+        if raw_requests:
+            warnings.append(WARN_DIMENSION_REQUESTS_IGNORED)
+        return [], warnings
+    if not raw_requests:
+        raise DrawingCompileError(
+            DRAWING_DIMENSION_REQUEST_INVALID,
+            "dimensions='explicit' requires at least one dimension request.",
+            hint="Add dimension_requests[{view, kind}] or use dimensions='auto'.",
+        )
+    known_views = {
+        str(view["type"]).lower(): view["type"] for view in views
+    } | {
+        str(view["label"]).lower(): view["type"] for view in views
+    }
+    requests: list[dict] = []
+    for index, raw in enumerate(raw_requests):
+        if not isinstance(raw, dict):
+            raise DrawingCompileError(
+                DRAWING_DIMENSION_REQUEST_INVALID,
+                f"dimension_requests[{index}] must be an object.",
+            )
+        view_name = str(raw.get("view") or "").strip()
+        kind = str(raw.get("kind") or "").strip().lower()
+        if not view_name or kind not in DIMENSION_KINDS:
+            raise DrawingCompileError(
+                DRAWING_DIMENSION_REQUEST_INVALID,
+                f"dimension_requests[{index}] needs a valid view and kind.",
+                details={"allowed": list(DIMENSION_KINDS)},
+            )
+        view_type = known_views.get(view_name.lower())
+        if view_type is None:
+            raise DrawingCompileError(
+                DRAWING_DIMENSION_VIEW_UNKNOWN,
+                f"dimension_requests[{index}] references unknown view {view_name!r}.",
+                details={"available": sorted({view["type"] for view in views})},
+            )
+        requests.append(
+            {
+                "view": view_type,
+                "kind": kind,
+                "all": bool(raw.get("all", True)),
+            }
+        )
+    return requests, warnings
+
+
 def _layout_positions(views: list[dict], layout) -> list[str]:
     warnings: list[str] = []
     for view in views:
@@ -162,6 +223,7 @@ class DrawingPlan:
     scale_factor: float
     scale_source: str
     dimensions: str
+    dimension_requests: list[dict]
     output: dict
     layout: Any
     candidates: list[str] = field(default_factory=list)
@@ -191,6 +253,7 @@ class DrawingPlan:
                 for view in self.views
             ],
             "dimensions": self.dimensions,
+            "dimension_requests": list(self.dimension_requests),
             "output": dict(self.output),
             "warnings": list(self.warnings),
         }
@@ -215,6 +278,7 @@ class DrawingPlan:
             "scale_source": self.scale_source,
             "scale_candidates": list(self.candidates),
             "dimensions": self.dimensions,
+            "dimension_requests": list(self.dimension_requests),
             "output": dict(self.output),
             "layout": {
                 "page_mm": [self.layout.page_width, self.layout.page_height],
@@ -248,8 +312,11 @@ def compile_drawing(
     views = _normalise_views(spec.get("views"))
     output = _normalise_output(spec.get("output"))
     dimensions = str(spec.get("dimensions") or "auto")
+    dimension_requests, request_warnings = _normalise_dimension_requests(
+        spec.get("dimension_requests"), views, dimensions
+    )
     requested = str(spec.get("scale") or "auto")
-    warnings: list[str] = []
+    warnings: list[str] = list(request_warnings)
 
     try:
         layout = layout_for(template, len(views))
@@ -314,6 +381,7 @@ def compile_drawing(
         scale_factor=factor,
         scale_source=scale_source,
         dimensions=dimensions,
+        dimension_requests=dimension_requests,
         output=output,
         layout=layout,
         candidates=candidates,

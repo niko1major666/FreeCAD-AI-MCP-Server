@@ -2,8 +2,8 @@
 
 ## 1. Current state
 
-- Phase 1–9 complete; native fixed/plane assembly + prompts/resources + loft/boolean chains.
-- Tests: `python -m pytest` → **227 passed**.
+- Phase 1–10 complete; native fixed/plane assembly + prompts/resources + loft/boolean + explicit dimensions.
+- Tests: `python -m pytest` → **232 passed**.
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
 - Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including
@@ -26,6 +26,7 @@
 | 7 | `42973a2` | `46158490492` success |
 | 8 | `7a0f09e` | `46160063437` success |
 | 9 | `15e0429` | `46160546604` success |
+| 10 | pending | pending |
 
 ## 3. Phase artifacts
 
@@ -94,6 +95,12 @@
 - Acceptance: `scripts/acceptance_phase9.py` → `PHASE_9_ACCEPTANCE_OK`
 - Report: `docs/PHASE_9_REPORT.md`
 
+### Phase 10 — drawing depth
+- Schema/compiler: `dimension_requests`, explicit dimension validation, `dimensions_detail`
+- Bridge: `getEdgeByIndex` circle dimensions (Diameter/Radius), auto hole diameters, multi-page
+- Acceptance: `scripts/acceptance_phase10.py` → `PHASE_10_ACCEPTANCE_OK`
+- Report: `docs/PHASE_10_REPORT.md`
+
 ## 4. Decisions / limitations
 
 - Declarative Schema → compiler → bridge payload is the only main path; no arbitrary script execution.
@@ -110,5 +117,5 @@
 ## 5. Next actions
 
 1. Release engineering: wheel/sdist, CI matrix, versioning.
-2. Richer dimensioning (hole diameter/radius, explicit dimension list) and multi-sheet drawings.
+2. Final end-to-end audit and repository cleanup.
 3. Native axial/distance and auto-native pre-check.
