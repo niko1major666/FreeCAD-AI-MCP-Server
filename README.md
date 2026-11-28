@@ -1,6 +1,6 @@
 # FreeCAD AI 操作层 MCP Server
 
-> **Phase 3B：placement-first 装配桥接与 MCP 工具**。Phase 1 的桥接/只读与 Phase 2 的建模能力保持；原生 Assembly 约束推迟到 Phase 3.5，出图在 Phase 4 加入。
+> **Phase 4：声明式 TechDraw 出图**。Phase 1 桥接/只读、Phase 2 建模、Phase 3 placement 装配保持；当前支持 TechDraw 页面/三视图/ISO 比例/部分尺寸，以及 PDF/SVG/DXF 导出（PDF/SVG 需 GUI 后端）。
 
 ## 1. 架构
 
@@ -23,7 +23,7 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 - GUI 模式的所有写操作走主线程队列；headless 模式由 FreeCADCmd 主线程消费队列。
 - headless 是默认路径；GUI 通过配置/状态文件切换。
 
-## 2. 工具（Phase 1 + Phase 2 + Phase 3）
+## 2. 工具（Phase 1 + Phase 2 + Phase 3 + Phase 4）
 
 | 工具 | 职责 |
 |---|---|
@@ -39,9 +39,13 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `assembly_solve` | 重新应用并校验已存的 placement 解 |
 | `assembly_inspect` | 返回装配的零件、joint 记录、placement 与 solver 状态 |
 | `assembly_list` | 列出文档中的装配容器 |
+| `drawing_create` | 编译 DrawingSpec：ISO 比例、视图布局、TechDraw 页面/视图/尺寸 |
+| `drawing_export` | 导出页面为 PDF/SVG/DXF（PDF/SVG 需 GUI；headless 返回 GUI_REQUIRED） |
+| `drawing_inspect` | 返回页面、视图、比例、尺寸、输出文件与最后导出信息 |
 
 工具 description 已写明输入、前置条件、返回结构、典型失败模式；公共输入不含裸 Face/Edge 索引。
 Phase 3 只实现 `backend=placement`；`backend=native` 由编译器明确拒绝，不会静默回退。
+Phase 4 的尺寸标注是 best-effort，始终报告 `partial` 覆盖，不伪造“完整出图”。
 
 ## 3. MCP Resources
 
@@ -150,6 +154,16 @@ Phase 3：
 装配；同时覆盖非法选择器与 `backend=native` 拒绝路径。预期最后一行 `PHASE_3_ACCEPTANCE_OK`。
 详见 `docs/PHASE_3_REPORT.md`。
 
+Phase 4：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase4.py
+```
+
+先用 headless bridge 验证页面/视图创建、DXF 导出与 PDF/SVG 的 `GUI_REQUIRED`，再用
+`freecad.exe` + `QT_QPA_PLATFORM=offscreen` 的 GUI bridge 验证真实视图投影、尺寸标注与
+PDF/SVG/DXF 文件；预期最后一行 `PHASE_4_ACCEPTANCE_OK`。详见 `docs/PHASE_4_REPORT.md`。
+
 ## 6. 仓库结构
 
 ```text
@@ -158,7 +172,7 @@ bridge/FreeCADMCPBridge/  FreeCAD 侧 bridge（GUI addon + 共享操作）
 bridge/headless_bridge.py headless 入口（freecadcmd）
 docs/                     规格、差距分析、Phase 计划/报告、schema、bridge 契约
 tests/                    pytest（协议/配置/工具转发）
-scripts/                  安装、headless 启动、Phase 1 验收
+scripts/                  安装、headless/GUI 启动、Phase 1–4 验收
 prototype/                规格之前的原型（仅参考，不是交付物）
 ```
 
@@ -169,15 +183,16 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 1 | 桥接 + 只读 | 已完成 |
 | 2 | `FeatureSpec` + 编译器（prismatic） | 已完成 |
 | 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 已完成（placement-first；原生 3.5 待定） |
-| 4 | `DrawingSpec` + TechDraw + ISO 比例 + PDF | 待开始 |
-| 5 | 打包、示例、一条命令启动 | 待开始 |
+| 4 | `DrawingSpec` + TechDraw + ISO 比例 + PDF | 已完成（尺寸 partial；PDF/SVG 需 GUI） |
+| 5 | 打包、示例、一条命令启动 | 下一步 |
 
 ## 8. 本机探测结论
 
 - FreeCAD `1.0.0`（Rev 39109）。
 - `Assembly` 模块可用；`Assembly::AssemblyObject`、`Assembly::JointGroup` 可创建。
 - `GroundedJoint / PlaneCoincident / Axial` 不是可直接 `addObject` 的类型；原生 joint 是 `JointGroup` 内的 `App::FeaturePython`，通过 `JointObject.Joint` 设置 `JointType`。Phase 3 会按真实 API 映射，不假设同名类型。
-- 本机 TechDraw/PDF 的 GUI 依赖在 Phase 4 验证。
+- 本机 TechDraw/PDF：headless 可创建页面/对象并导出 DXF，但视图投影为 0 边且无 TechDrawGui；
+  offscreen GUI（`freecad.exe` + `QT_QPA_PLATFORM=offscreen`）可投影视图并导出 PDF/SVG。
 
 ## 9. 多 Agent 协作
 

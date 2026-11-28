@@ -132,6 +132,7 @@ def test_payload_is_bridge_ready_and_topology_free():
         "template",
         "scale",
         "scale_factor",
+        "scale_source",
         "views",
         "dimensions",
         "output",

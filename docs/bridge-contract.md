@@ -1,6 +1,6 @@
 # FreeCAD MCP Bridge Contract — Phase 1
 
-> 状态：Phase 3B。桥接、只读、建模与 placement-first 装配方法已定义；Phase 4 出图方法后续追加。
+> 状态：Phase 4。桥接、只读、建模、placement 装配与 TechDraw 出图方法已定义；Phase 5 打包/示例后续追加。
 
 ## 1. 传输
 
@@ -358,6 +358,108 @@ objects_modified}`；`store_prev=true` 时附 `previous`（重应用前的 place
 
 没有装配时返回空数组，不是错误。
 
+### 4.14 `drawing.geometry`
+
+内部方法：由 MCP 编译器在 `drawing_create` 前调用，不是公开 MCP 工具。
+
+```json
+{"document": "Plate", "source": "Plate"}
+```
+
+响应：
+
+```json
+{
+  "ok": true,
+  "document": {"name": "Plate", "label": "Plate", "active": "Plate", "object_count": 15},
+  "source": {
+    "name": "Plate", "label": "Plate", "type": "PartDesign::Body",
+    "objects": ["Plate"], "features": ["plate_profile", "plate_profile_Pad"]
+  },
+  "bbox": {"x": [-50, 50], "y": [-30, 30], "z": [0, 12], "size": [100, 60, 12]},
+  "size": [100, 60, 12],
+  "warnings": [],
+  "objects_created": [], "objects_modified": []
+}
+```
+
+`source` 可为零件/特征，也可为 `Assembly::AssemblyObject`；装配 source 的 bbox 是成员 shape 的并集。
+
+### 4.15 `drawing.create`
+
+参数：`payload`（MCP 编译器产出的比例、布局、模板、视图与输出意图）。关键字段：
+`source`、`template`、`scale`、`scale_factor`、`scale_source`、`views[]`（semantic direction、
+`x_direction`、`x`/`y` mm）、`dimensions`（none/auto/explicit）、`output`。
+
+响应：
+
+```json
+{
+  "ok": true,
+  "page": {"name": "Plate_Drawing", "label": "Plate Drawing", "type": "TechDraw::DrawPage",
+           "template": "A4_landscape", "template_path": "...A4_Landscape_TD.svg",
+           "scale": "1:1", "scale_factor": 1.0},
+  "views": [{"name": "Front", "label": "Front", "type": "front", "scale": "1:1",
+             "x": 81.75, "y": 68.25, "direction": [0, -1, 0], "x_direction": [1, 0, 0],
+             "edges": 4}],
+  "selected_scale": "1:1",
+  "scale_source": "auto",
+  "dimensioning": "partial",
+  "dimensions_applied": ["front_length", "top_length", "right_length"],
+  "features_uncovered": ["all_model_features", "plate_profile"],
+  "output": {"format": "pdf", "path": "D:\\drawings\\plate.pdf"},
+  "warnings": ["DRAWING_DIMENSIONS_PARTIAL"],
+  "objects_created": ["Plate_Drawing", "DrawingTemplate", "Front", "Top", "Right", "Front_Dim"],
+  "objects_modified": []
+}
+```
+
+`dimensioning` 不会返回 `"complete"`：auto/explicit 是 best-effort，未覆盖特征放入
+`features_uncovered`。GUI 模式下每个视图尝试一个最长边 Distance 尺寸；headless 下视图投影为 0 边，
+返回 `DIMENSIONING_REQUIRES_GUI`。
+
+### 4.16 `drawing.export`
+
+参数：`{page, format, path, document?, overwrite?}`。`format` 必须与路径扩展名一致。
+
+- PDF/SVG：依赖 `TechDrawGui`，headless 返回 `GUI_REQUIRED`（-32007），不会写空文件；GUI 模式调用
+  `TechDrawGui.exportPageAsPdf` / `exportPageAsSvg`。
+- DXF：`TechDraw.writeDXFPage`，headless 可用；若视图没有投影边则附 `VIEW_GEOMETRY_UNAVAILABLE`。
+- 已存在文件且 `overwrite=false` → `CONFLICT`。
+
+响应：
+
+```json
+{"ok": true, "page": {"name": "Plate_Drawing", "label": "Plate Drawing", "scale": 1.0},
+ "format": "pdf", "path": "D:\\drawings\\plate.pdf", "bytes": 243450,
+ "warnings": [], "objects_created": [], "objects_modified": ["Plate_Drawing"]}
+```
+
+### 4.17 `drawing.inspect`
+
+参数：`{page?, document?}`；省略 `page` 时返回文档内全部 TechDraw 页面。
+
+响应：
+
+```json
+{
+  "ok": true,
+  "document": {"name": "Plate", "label": "Plate", "active": "Plate", "object_count": 18},
+  "pages": [{
+    "name": "Plate_Drawing", "label": "Plate Drawing", "type": "TechDraw::DrawPage",
+    "template_path": "...", "scale": "1:1", "scale_factor": 1.0, "source": "Plate",
+    "dimensioning": "partial", "dimensions_applied": ["front_length"],
+    "output": {"format": "pdf", "path": "D:\\drawings\\plate.pdf"},
+    "last_export": {"format": "pdf", "path": "...", "bytes": 243450, "exists": true},
+    "views": [{"name": "Front", "label": "Front", "scale": 1.0, "x": 81.75, "y": 68.25,
+               "direction": [0, -1, 0], "x_direction": [1, 0, 0], "edges": 4, "state": ["Up-to-date"]}],
+    "dimensions": [{"name": "Front_Dim", "label": "Front length", "text": "100.0 mm",
+                    "state": ["Up-to-date"]}]
+  }],
+  "warnings": [], "objects_created": [], "objects_modified": []
+}
+```
+
 ## 5. MCP 工具信封与命名映射
 
 MCP 工具不直接返回 bridge 的原始 payload，而是统一包一层：
@@ -401,12 +503,17 @@ MCP 工具不直接返回 bridge 的原始 payload，而是统一包一层：
 | `assembly_inspect` | `assembly_inspect` | `assembly.inspect` |
 | `assembly_list` | `assembly_list` | `assembly.list` |
 | —（编译器内部） | — | `assembly.geometry` |
+| `drawing_create` | `drawing_create` | `drawing.create` |
+| `drawing_export` | `drawing_export` | `drawing.export` |
+| `drawing_inspect` | `drawing_inspect` | `drawing.inspect` |
+| —（编译器内部） | — | `drawing.geometry` |
 
 命名裁决：
 
 - Phase 1 采用 `domain_action` 形式（`bridge_*` / `document_*`），与规格 §1.4 一致；上表保留规格短名映射。
 - `document_list` / `document_inspect` 是**文档级**只读工具；Phase 2 的 `model_list` / `model_inspect` 是**零件级**工具，可委托给文档检查结果，但不会暴露低层 `addObject`/`makeBox` 映射。
 - Phase 3 的 `assembly_*` 只接受编译后的语义端口与 placement；`assembly.geometry` 仅供编译器内部使用，`FaceN` 证据不会回传 MCP 工具输入/输出。
+- Phase 4 的 `drawing_*` 只接受语义视图方向与 ISO 比例；`drawing.geometry` 仅供编译器内部使用，TechDraw 投影边名（`EdgeN`）不作为公开输入。
 
 ## 6. 错误码
 

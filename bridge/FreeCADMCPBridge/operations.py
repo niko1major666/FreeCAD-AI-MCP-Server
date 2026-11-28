@@ -78,6 +78,9 @@ from . import model as _model  # noqa: E402,F401
 # assembly.inspect / assembly.list are registered (Phase 3B, placement backend only).
 from . import assembly as _assembly  # noqa: E402,F401
 
+# Ensure drawing.geometry / drawing.create / drawing.export / drawing.inspect are registered.
+from . import drawing as _drawing  # noqa: E402,F401
+
 
 def get_handlers():
     return dict(HANDLERS)

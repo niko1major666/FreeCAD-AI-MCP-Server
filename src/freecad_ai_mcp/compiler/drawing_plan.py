@@ -176,6 +176,7 @@ class DrawingPlan:
             "template": self.template,
             "scale": self.selected_scale,
             "scale_factor": self.scale_factor,
+            "scale_source": self.scale_source,
             "views": [
                 {
                     "type": view["type"],

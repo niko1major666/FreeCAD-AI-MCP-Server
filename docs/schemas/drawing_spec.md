@@ -1,7 +1,7 @@
 # DrawingSpec — 声明式出图 Schema
 
-> 状态：Phase 4 实现中。JSON Schema 与纯 Python 编译器（ISO 比例、布局、输出校验）已落库；
-> TechDraw bridge 与 MCP 工具在 Phase 4B 接入。
+> 状态：Phase 4 已实现。纯 Python 编译器完成 schema、ISO 比例、布局与输出校验；
+> TechDraw bridge/MCP 工具完成页面、视图、部分尺寸与 PDF/SVG/DXF 导出。
 > MCP Resource：`schema://drawing`
 
 ## 1. 目标
@@ -71,6 +71,9 @@
 
 如果包围盒退化或视图布局失败，返回结构化错误，不静默使用 1:1。
 
+实现：`src/freecad_ai_mcp/compiler/drawing_scale.py`。auto 比例在请求视图数决定的网格单元内
+选择最大 ISO 比例；显式比例保留并在超出单元时附 `DRAWING_SCALE_OVERFLOW_WARNING`。
+
 ## 4. 尺寸标注策略
 
 - `dimensions: "none"`：只出视图。
@@ -79,6 +82,10 @@
   - 复杂零件：返回 `"dimensioning": "partial"`，列出 `dimensions_applied` 与 `features_uncovered`；
   - 禁止声称 `"dimensioning": "complete"`，除非实际覆盖了所有可标注特征。
 - `dimensions: "explicit"`：Phase 4 可接受一个受控的尺寸列表（长度、直径、间距），仍需校验可施加性。
+
+实现：Phase 4 的 `auto` / `explicit` 都是 best-effort。GUI 模式下每个视图对最长可见边施加一个
+Distance 尺寸，返回 `dimensioning: "partial"`、`dimensions_applied` 与 `features_uncovered`；
+headless 下不伪造尺寸，附 `DIMENSIONING_REQUIRES_GUI`。绝不返回 `"complete"`。
 
 ## 5. 返回结构
 
@@ -107,3 +114,7 @@
 - TechDraw 页面的创建在 headless 下可用；部分 FreeCAD 版本的 PDF 导出依赖 GUI 的 Qt 场景。
 - bridge 必须检测并返回明确错误（`GUI_REQUIRED`），不得静默生成空文件。
 - Phase 4 的验收允许在 GUI 模式下完成 PDF 导出，但 headless 必须给出可操作的提示。
+
+实现：headless 可创建页面/对象并导出 DXF（视图投影为 0 边时附 `VIEW_GEOMETRY_UNAVAILABLE`）；
+PDF/SVG 在 headless 返回 `GUI_REQUIRED`。offscreen GUI 验收（`freecad.exe` +
+`QT_QPA_PLATFORM=offscreen`）已生成可打开的 PDF/SVG。

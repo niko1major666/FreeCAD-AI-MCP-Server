@@ -10,9 +10,8 @@ from .tools import MODULES
 
 INSTRUCTIONS = """You are connected to FreeCAD through a thin MCP operation layer.
 
-This is Phase 3: bridge, read-only inspection, prismatic modeling and
-placement-first assembly. Drawing tools are intentionally not exposed yet;
-their schema is available as a resource (schema://drawing).
+This is Phase 4: bridge, read-only inspection, prismatic modeling,
+placement-first assembly and declarative TechDraw drawings.
 
 Workflow:
 1. Call bridge_ping to verify the bridge and see the FreeCAD version.
@@ -22,7 +21,9 @@ Workflow:
 5. Call model_create to build a prismatic part, then model_inspect/model_list.
 6. Call assembly_create with an AssemblySpec to place existing parts; follow with
    assembly_inspect/assembly_solve/assembly_add_joint as needed.
-7. Read docs://bridge-contract when you need the wire protocol or error codes.
+7. Call drawing_create with a DrawingSpec, then drawing_export and drawing_inspect.
+   PDF/SVG export requires the GUI backend; headless returns GUI_REQUIRED.
+8. Read docs://bridge-contract when you need the wire protocol or error codes.
 
 Rules:
 - Never guess document or object names; use document_list/document_inspect first.
@@ -30,6 +31,8 @@ Rules:
   such as topmost_planar_face, bottommost_planar_face, hole_axis and mount_face:<name>.
 - Phase 3 assembly is placement-first; native Assembly joints are deferred and
   backend='native' is rejected by the compiler.
+- Drawing dimensions are best-effort and report partial coverage; never claim
+  complete dimensioning.
 - Do not use any GUI automation; all operations go through the bridge.
 - If the bridge is not running, start it in headless mode (preferred) or the GUI workbench.
 """
@@ -39,7 +42,7 @@ def create_server(bridge: FreeCADBridge | None = None) -> MCPServer:
     mcp = MCPServer(
         "FreeCAD AI 操作层",
         title="FreeCAD AI Operation Layer",
-        description="A declarative MCP operation layer for FreeCAD (Phase 3: modeling + placement assembly)",
+        description="A declarative MCP operation layer for FreeCAD (Phase 4: modeling + assembly + drawings)",
         version=__version__,
         instructions=INSTRUCTIONS,
     )
