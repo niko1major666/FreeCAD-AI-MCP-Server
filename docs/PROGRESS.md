@@ -26,7 +26,7 @@
 | 7 | `42973a2` | `46158490492` success |
 | 8 | `7a0f09e` | `46160063437` success |
 | 9 | `15e0429` | `46160546604` success |
-| 10 | pending | pending |
+| 10 | `5088d41` | `46161169489` success |
 
 ## 3. Phase artifacts
 
