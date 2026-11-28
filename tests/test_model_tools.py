@@ -61,7 +61,8 @@ def _payload(result):
 def test_phase_two_tools_registered():
     mcp = create_server(FakeBridge())
     names = {tool.name for tool in asyncio.run(mcp.list_tools())}
-    assert names == PHASE1_TOOLS | PHASE2_TOOLS
+    # Phase 3 adds assembly_* tools; Phase 2 must stay registered as a subset.
+    assert PHASE1_TOOLS | PHASE2_TOOLS <= names
 
 
 def test_model_tool_descriptions_document_contract():

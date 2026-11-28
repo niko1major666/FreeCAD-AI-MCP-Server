@@ -158,7 +158,8 @@ async def _verify(server_env: dict) -> None:
                 "model_inspect",
                 "model_list",
             }
-            assert names == expected, names
+            # Phase 3 adds assembly_* tools; Phase 1/2 tools must stay available.
+            assert expected <= names, names
 
             created = await _call(session, "model_create", {"spec": SPEC})
             assert created["ok"] is True, created

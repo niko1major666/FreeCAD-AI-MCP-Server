@@ -1,6 +1,6 @@
 # FreeCAD AI 操作层 MCP Server
 
-> **Phase 2：FeatureSpec prismatic 编译器 + 建模工具**。Phase 1 的桥接/只读能力保持；装配与出图在 Phase 3/4 加入。
+> **Phase 3B：placement-first 装配桥接与 MCP 工具**。Phase 1 的桥接/只读与 Phase 2 的建模能力保持；原生 Assembly 约束推迟到 Phase 3.5，出图在 Phase 4 加入。
 
 ## 1. 架构
 
@@ -23,7 +23,7 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 - GUI 模式的所有写操作走主线程队列；headless 模式由 FreeCADCmd 主线程消费队列。
 - headless 是默认路径；GUI 通过配置/状态文件切换。
 
-## 2. 工具（Phase 1 + Phase 2）
+## 2. 工具（Phase 1 + Phase 2 + Phase 3）
 
 | 工具 | 职责 |
 |---|---|
@@ -34,8 +34,14 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `model_create` | 编译 FeatureSpec（prismatic）并构建 PartDesign 特征树 |
 | `model_inspect` | 返回零件特征树、形状、拓扑计数与可复用的语义选择器 |
 | `model_list` | 列出文档中的 Body/Sketch/Part 特征与角色 |
+| `assembly_create` | 编译 AssemblySpec（placement）并创建装配容器、应用零件 placement |
+| `assembly_add_joint` | 向已有装配记录一条编译后的 mate 并重新应用 placement |
+| `assembly_solve` | 重新应用并校验已存的 placement 解 |
+| `assembly_inspect` | 返回装配的零件、joint 记录、placement 与 solver 状态 |
+| `assembly_list` | 列出文档中的装配容器 |
 
 工具 description 已写明输入、前置条件、返回结构、典型失败模式；公共输入不含裸 Face/Edge 索引。
+Phase 3 只实现 `backend=placement`；`backend=native` 由编译器明确拒绝，不会静默回退。
 
 ## 3. MCP Resources
 
@@ -150,8 +156,8 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | Phase | 内容 | 状态 |
 |---|---|---|
 | 1 | 桥接 + 只读 | 已完成 |
-| 2 | `FeatureSpec` + 编译器（prismatic） | 已完成（当前） |
-| 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 下一步 |
+| 2 | `FeatureSpec` + 编译器（prismatic） | 已完成 |
+| 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 进行中（3B：placement 桥接与工具；原生 3.5） |
 | 4 | `DrawingSpec` + TechDraw + ISO 比例 + PDF | 待开始 |
 | 5 | 打包、示例、一条命令启动 | 待开始 |
 

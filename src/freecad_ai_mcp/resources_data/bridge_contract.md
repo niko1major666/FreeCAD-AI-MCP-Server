@@ -1,6 +1,6 @@
 # FreeCAD MCP Bridge Contract — Phase 1
 
-> 状态：Phase 1。只定义桥接与只读方法；建模/装配/出图方法在后续 Phase 追加。
+> 状态：Phase 3B。桥接、只读、建模与 placement-first 装配方法已定义；Phase 4 出图方法后续追加。
 
 ## 1. 传输
 
@@ -219,6 +219,145 @@
 }
 ```
 
+### 4.8 `assembly.geometry`
+
+内部方法：由 MCP 编译器在 `assembly_create` / `assembly_add_joint` 前调用，不是公开 MCP 工具。
+输入中的 `ports` 只接受语义端口名（`topmost_planar_face`、`bottommost_planar_face`、
+`hole_axis`、`cylindrical_face`、`pin_axis`、`mount_face:<name>`），绝不接受 `FaceN`/`EdgeN`。
+
+```json
+{
+  "document": "bracket",
+  "parts": [
+    {"ref": "plate", "source": "Plate", "ports": ["topmost_planar_face"]},
+    {"ref": "riser", "source": "Riser", "ports": ["bottommost_planar_face"]}
+  ]
+}
+```
+
+响应中的 `parts` 就是 Phase 3A 编译器的 geometry 注入契约；端口坐标系是**零件局部坐标**
+（不包含 `part.Placement`，bridge 返回前用 placement 的逆变换消除 `Shape` 自带的 placement），
+`subelement` 仅是 bridge 内部证据，不会出现在 MCP 工具输入/输出中：
+
+```json
+{
+  "ok": true,
+  "document": {"name": "bracket", "label": "bracket", "active": "bracket", "object_count": 4},
+  "parts": {
+    "plate": {
+      "topmost_planar_face": {
+        "origin": [0, 0, 10], "z": [0, 0, 1], "x": [1, 0, 0],
+        "subelement": "Face6",
+        "evidence": {"surface": "plane", "area": 2400.0, "centroid": [0, 0, 10]}
+      }
+    }
+  },
+  "details": {
+    "plate": {
+      "source": "Plate", "label": "Plate", "type": "Part::Box",
+      "placement": {"position": [0, 0, 0], "axis": [0, 0, 1], "angle_deg": 0},
+      "shape": {"valid": true, "solids": 1, "faces": 6, "edges": 12, "vertices": 8},
+      "warnings": []
+    }
+  },
+  "warnings": [],
+  "objects_created": [],
+  "objects_modified": []
+}
+```
+
+失败：`NO_DOCUMENT`、`NOT_FOUND`（part source）、`CONFLICT`（重复 ref）、`INVALID_PARAMS`。
+端口命中 0 个面时返回 `GEOMETRY_PORT_MISSING:<ref>:<port>` 警告，由编译器转为
+`ASSEMBLY_GEOMETRY_UNAVAILABLE` / `status:"partial"`，不静默成功。
+
+### 4.9 `assembly.create`
+
+参数：`payload`（Phase 3A 编译产物：`name`、`backend`、`parts`、`joints`、`placements`、`warnings`）。
+只实现 `backend="placement"`；`native` 返回 `UNSUPPORTED`，不静默回退。
+
+响应：
+
+```json
+{
+  "ok": true,
+  "assembly": {"name": "bracket_rig", "label": "bracket_rig", "type": "Assembly::AssemblyObject"},
+  "document": {"name": "bracket", "label": "bracket", "active": "bracket", "object_count": 5},
+  "parts": [
+    {"ref": "plate", "source": "Plate", "label": "Plate", "grounded": true,
+     "placement": {"position": [0, 0, 0], "axis": [0, 0, 1], "angle_deg": 0}},
+    {"ref": "riser", "source": "Riser", "label": "Riser", "grounded": false,
+     "placement": {"position": [0, 0, 10], "axis": [0, 0, 1], "angle_deg": 0}}
+  ],
+  "joints": [{"name": "seat", "type": "fixed", "a": {"part": "plate", "port": "topmost_planar_face", "kind": "planar"},
+              "b": {"part": "riser", "port": "bottommost_planar_face", "kind": "planar"}, "offset": 0.0, "reverse": false}],
+  "backend": "placement",
+  "placements": {"plate": {"position": [0, 0, 0]}, "riser": {"position": [0, 0, 10]}},
+  "solver": {"status": "solved", "backend": "placement", "iterations": 0},
+  "warnings": [],
+  "objects_created": ["bracket_rig"],
+  "objects_modified": ["Plate", "Riser"]
+}
+```
+
+`parts[].source` 必须是已存在的文档对象 Name/Label；bridge 只执行编译后的 placement，
+不做选择器解析，也不创建原生 JointGroup 约束。
+
+### 4.10 `assembly.add_joint`
+
+参数：`{assembly, joint, parts?, placements?, backend?, warnings?, document?}`。
+`joint` 是编译后的 mate 记录（`a`/`b` 为语义端口）；`parts`/`placements` 用于同步新增零件
+并重新应用全局 placement。
+
+响应：`{ok, assembly, joint, parts, backend, placements, solver, warnings,
+objects_created, objects_modified}`。同名 joint 替换旧记录；不创建原生 Joint。
+
+### 4.11 `assembly.solve`
+
+参数：`{assembly, document?, store_prev?}`。重新应用已存的 placement 解、`recompute()` 并校验。
+响应：`{ok, assembly, backend, placements, solver, warnings, objects_created,
+objects_modified}`；`store_prev=true` 时附 `previous`（重应用前的 placements）。
+`PLACEMENT_MISMATCH:<ref>` 表示零件在 bridge 之外被移动，`solver.status` 变为 `partial`。
+
+### 4.12 `assembly.inspect`
+
+参数：`{assembly, document?}`。响应：
+
+```json
+{
+  "ok": true,
+  "assembly": {"name": "bracket_rig", "label": "bracket_rig", "type": "Assembly::AssemblyObject"},
+  "parts": [{"ref": "plate", "source": "Plate", "label": "Plate", "grounded": true,
+             "placement": {"position": [0, 0, 0], "axis": [0, 0, 1], "angle_deg": 0}}],
+  "joints": [{"name": "seat", "type": "fixed", "a": {"part": "plate", "port": "topmost_planar_face", "kind": "planar"},
+              "b": {"part": "riser", "port": "bottommost_planar_face", "kind": "planar"}}],
+  "backend": "placement",
+  "solver": {"status": "solved", "backend": "placement", "iterations": 0},
+  "warnings": [],
+  "objects_created": [],
+  "objects_modified": []
+}
+```
+
+### 4.13 `assembly.list`
+
+参数：`{document?}`。响应：
+
+```json
+{
+  "ok": true,
+  "document": {"name": "bracket", "label": "bracket", "active": "bracket", "object_count": 5},
+  "assemblies": [
+    {"name": "bracket_rig", "label": "bracket_rig", "type": "Assembly::AssemblyObject",
+     "parts": ["plate", "riser"], "joints": ["seat"], "backend": "placement"}
+  ],
+  "warnings": [],
+  "objects_created": [],
+  "objects_modified": []
+}
+```
+
+没有装配时返回空数组，不是错误。
+
 ## 5. MCP 工具信封与命名映射
 
 MCP 工具不直接返回 bridge 的原始 payload，而是统一包一层：
@@ -253,11 +392,21 @@ MCP 工具不直接返回 bridge 的原始 payload，而是统一包一层：
 | `status` | `bridge_status` | `bridge.status` |
 | `list_documents` | `document_list` | `documents.list` |
 | `inspect_document` | `document_inspect` | `documents.inspect` |
+| `model_create` | `model_create` | `model.create` |
+| `model_inspect` | `model_inspect` | `model.inspect` |
+| `model_list` | `model_list` | `model.list` |
+| `assembly_create` | `assembly_create` | `assembly.create` |
+| `assembly_add_joint` | `assembly_add_joint` | `assembly.add_joint` |
+| `assembly_solve` | `assembly_solve` | `assembly.solve` |
+| `assembly_inspect` | `assembly_inspect` | `assembly.inspect` |
+| `assembly_list` | `assembly_list` | `assembly.list` |
+| —（编译器内部） | — | `assembly.geometry` |
 
 命名裁决：
 
 - Phase 1 采用 `domain_action` 形式（`bridge_*` / `document_*`），与规格 §1.4 一致；上表保留规格短名映射。
 - `document_list` / `document_inspect` 是**文档级**只读工具；Phase 2 的 `model_list` / `model_inspect` 是**零件级**工具，可委托给文档检查结果，但不会暴露低层 `addObject`/`makeBox` 映射。
+- Phase 3 的 `assembly_*` 只接受编译后的语义端口与 placement；`assembly.geometry` 仅供编译器内部使用，`FaceN` 证据不会回传 MCP 工具输入/输出。
 
 ## 6. 错误码
 

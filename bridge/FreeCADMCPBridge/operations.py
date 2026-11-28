@@ -74,6 +74,10 @@ from . import inspect as _inspect  # noqa: E402,F401
 # Ensure model.create / model.inspect / model.list are registered.
 from . import model as _model  # noqa: E402,F401
 
+# Ensure assembly.geometry / assembly.create / assembly.add_joint / assembly.solve /
+# assembly.inspect / assembly.list are registered (Phase 3B, placement backend only).
+from . import assembly as _assembly  # noqa: E402,F401
+
 
 def get_handlers():
     return dict(HANDLERS)
