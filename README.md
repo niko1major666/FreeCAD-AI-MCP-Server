@@ -139,6 +139,17 @@ Phase 2：
 
 用真实 MCP stdio 客户端 + headless bridge 编译 100×60×12 板 + 中心 Ø8.5 通孔，`model_inspect` 校验有效 B-Rep；预期最后一行 `PHASE_2_ACCEPTANCE_OK`。详见 `docs/PHASE_2_REPORT.md`。
 
+Phase 3：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase3.py
+```
+
+用 `model_create` 生成两个 prismatic 零件，再通过 `assembly_create`（fixed mate）、`assembly_inspect`、
+`assembly_solve`、`assembly_add_joint`（plane_coincident offset=5）与 `assembly_list` 验证 placement
+装配；同时覆盖非法选择器与 `backend=native` 拒绝路径。预期最后一行 `PHASE_3_ACCEPTANCE_OK`。
+详见 `docs/PHASE_3_REPORT.md`。
+
 ## 6. 仓库结构
 
 ```text
@@ -157,7 +168,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 |---|---|---|
 | 1 | 桥接 + 只读 | 已完成 |
 | 2 | `FeatureSpec` + 编译器（prismatic） | 已完成 |
-| 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 进行中（3B：placement 桥接与工具；原生 3.5） |
+| 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 已完成（placement-first；原生 3.5 待定） |
 | 4 | `DrawingSpec` + TechDraw + ISO 比例 + PDF | 待开始 |
 | 5 | 打包、示例、一条命令启动 | 待开始 |
 
