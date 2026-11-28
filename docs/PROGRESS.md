@@ -18,7 +18,7 @@
 | 3A | `9642e6b` | included in 3B push |
 | 3B | `0b07166` | `46155739963` success |
 | 3C | `74e184d` | `46155844935` success |
-| 3.5 | pending | pending |
+| 3.5 | `2c6087a` | `46159430029` success |
 | 4A | `270d600` | `46156477795` success |
 | 4B/4C | `117550f` | `46156936049` success |
 | 5 | `e5acb88` | `46157296788` success |
