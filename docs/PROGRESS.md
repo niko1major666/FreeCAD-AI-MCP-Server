@@ -2,7 +2,7 @@
 
 ## 1. Current state
 
-- Phase 1–4 complete; Phase 5 packaging/examples implemented, pending final commit/CI.
+- Phase 1–5 complete.
 - Tests: `python -m pytest` → **179 passed**.
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
@@ -20,6 +20,7 @@
 | 3C | `74e184d` | `46155844935` success |
 | 4A | `270d600` | `46156477795` success |
 | 4B/4C | `117550f` | `46156936049` success |
+| 5 | `e5acb88` | `46157296788` success |
 
 ## 3. Phase artifacts
 
@@ -66,7 +67,7 @@
 
 ## 5. Next actions
 
-1. Commit/push Phase 5 and verify CI.
+1. Choose the next product fork: `model_modify`, native Assembly 3.5, richer modeling, or drawing depth.
 2. Optional Phase 3.5 native Assembly spike (key product fork).
 3. Optional `model_modify` for incremental natural-language edits.
 4. Optional richer dimensioning (hole diameter/radius, explicit dimension list) and multi-sheet drawings.
