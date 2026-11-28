@@ -2,8 +2,8 @@
 
 ## 1. Current state
 
-- Phase: **2 complete** (pending final commit/push); Phase 3 is next.
-- Phase 1 commit: `aaa0400`; Phase 2 changes are in the working tree.
+- Phase: **2 complete**; commit `f5c4f11`; CI run `46151048374` success.
+- Phase 1 commit: `aaa0400`; Phase 2 supersedes it on `main`.
 - Verification: `pytest -q` → 72 passed; `scripts/acceptance_phase2.py` → `PHASE_2_ACCEPTANCE_OK`.
 - Phase 1 acceptance was adjusted to a subset assertion so the 4 Phase 1 tools coexist with the 3 Phase 2 tools.
 - Repo: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
@@ -12,7 +12,7 @@
 
 ## 2. Phase 2 evidence
 
-- Report: `docs/PHASE_2_REPORT.md`
+- Report: `docs/PHASE_2_REPORT.md` (commit/CI recorded in §4)
 - Schema: `docs/schemas/feature_spec.json`, `docs/schemas/feature_spec.md`
 - Compiler: `src/freecad_ai_mcp/compiler/{schema,selectors,feasibility,plan}.py`
 - Tools: `src/freecad_ai_mcp/tools/model_tools.py` (`model_create`, `model_inspect`, `model_list`)
@@ -20,6 +20,7 @@
 - Acceptance: `scripts/acceptance_phase2.py` → `PHASE_2_ACCEPTANCE_OK`
 - Tests: `tests/test_feature_schema.py`, `tests/test_selectors.py`, `tests/test_model_tools.py`
 - Measured part: 100×60×12 plate + Ø8.5 through hole; faces=7, edges=15, vertices=10, volume=71319.059792.
+- CI: https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/runs/46151048374
 
 ## 3. Phase 2 decisions
 
@@ -39,7 +40,7 @@
 
 ## 5. Next actions
 
-1. Run Phase 1 + Phase 2 acceptance after the subset assertion fix.
-2. Commit and push Phase 2; verify CI.
-3. Start Phase 3 (AssemblySpec + native joint / placement fallback) with a smaller task book.
+1. Phase 2 is committed/pushed (`f5c4f11`) and CI is green (`46151048374`).
+2. Run a narrow Phase 3 probe/plan: FreeCAD 1.0 `JointGroup` / `JointType` mapping, minimal two-part native assembly, placement fallback; output `docs/PHASE_3_PLAN.md`.
+3. Implement Phase 3 with a smaller taskbook; keep assembly tools semantic (no raw topology).
 4. Add the deferred single-flight/concurrency test before Phase 3 writes.

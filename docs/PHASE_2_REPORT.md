@@ -45,6 +45,8 @@ cd D:\cline桌面端\FreeCAD-AI-MCP-Server
 .\.venv\Scripts\python.exe scripts\acceptance_phase2.py
 ```
 
+提交：`f5c4f11`；CI：`46151048374` success（https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/runs/46151048374）。
+
 脚本流程：临时工作目录 + 临时状态目录启动 `freecadcmd bridge/headless_bridge.py`（不预开文档）→
 MCP stdio 客户端 `initialize` → `tools/list`（断言 7 个工具）→ `model_create`（100×60×12 板 +
 Ø8.5 通孔）→ `model_inspect`（valid、solids=1、faces≥7、edges≥12、体积≈71319、bbox 100×60×12、
