@@ -258,6 +258,13 @@ not through GUI.
 
 ## 9. Open questions / risks
 
+> **Phase 3 decision (provisional, 2026-11-28):** adopt the recommended **placement-first**
+> route. Phase 3 ships `backend=placement` with rigid `Fixed` mates; native joints are
+> deferred to Phase 3.5 and may only be enabled after a movement assertion. F-C: assemble
+> existing objects only. F-B: `plane_coincident` = rigid `Fixed`; `allow_slide` deferred.
+> The user was asked to choose; the question timed out after 5 minutes, so this reversible
+> default is recorded here. Override by changing this block and the `backend` default.
+
 **F-A (product-level fork, blocks native backend).** Native joints construct but do not
 constrain: `solve()` returns 0 with zero placement change and `findPlacement()` returns
 identity for every face reference. Root causes to test, in order: (a) reference must be a

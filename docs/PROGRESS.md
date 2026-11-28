@@ -3,6 +3,7 @@
 ## 1. Current state
 
 - Phase: **2 complete**; commit `f5c4f11`; CI run `46151048374` success.
+- Phase 3: probe/plan `a33799a`; **placement-first** provisional; 3A (AssemblySpec + compiler) next.
 - Phase 1 commit: `aaa0400`; Phase 2 supersedes it on `main`.
 - Verification: `pytest -q` → 72 passed; `scripts/acceptance_phase2.py` → `PHASE_2_ACCEPTANCE_OK`.
 - Phase 1 acceptance was adjusted to a subset assertion so the 4 Phase 1 tools coexist with the 3 Phase 2 tools.
@@ -21,6 +22,14 @@
 - Tests: `tests/test_feature_schema.py`, `tests/test_selectors.py`, `tests/test_model_tools.py`
 - Measured part: 100×60×12 plate + Ø8.5 through hole; faces=7, edges=15, vertices=10, volume=71319.059792.
 - CI: https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/runs/46151048374
+
+## 2.1 Phase 3 probe evidence
+
+- Plan: `docs/PHASE_3_PLAN.md` (API, placement fallback, selectors, decision rule, tests, forks)
+- Raw probe: `docs/phase3_probe.log`; script: `scripts/dev/phase3_probe.py`
+- Commit: `a33799a`
+- Finding: native `JointGroup`/`App::FeaturePython` joints construct, but headless `solve()` returns 0 with no placement change; direct Placement works.
+- Provisional decision: placement-first; native deferred to 3.5 behind a movement assertion.
 
 ## 3. Phase 2 decisions
 
@@ -41,6 +50,8 @@
 ## 5. Next actions
 
 1. Phase 2 is committed/pushed (`f5c4f11`) and CI is green (`46151048374`).
-2. Run a narrow Phase 3 probe/plan: FreeCAD 1.0 `JointGroup` / `JointType` mapping, minimal two-part native assembly, placement fallback; output `docs/PHASE_3_PLAN.md`.
-3. Implement Phase 3 with a smaller taskbook; keep assembly tools semantic (no raw topology).
-4. Add the deferred single-flight/concurrency test before Phase 3 writes.
+2. Phase 3 probe/plan is committed/pushed (`a33799a`); decision is **placement-first** (provisional, reversible).
+3. 3A: AssemblySpec schema + placement compiler/selectors + unit tests (no FreeCAD).
+4. 3B: bridge `assembly.*` handlers + MCP tools + tests.
+5. 3C: real MCP stdio acceptance + Phase 3 report; native spike deferred to 3.5.
+6. Add the deferred single-flight/concurrency test before Phase 3 writes.
