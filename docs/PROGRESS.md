@@ -22,7 +22,7 @@
 | 4B/4C | `117550f` | `46156936049` success |
 | 5 | `e5acb88` | `46157296788` success |
 | 6 | `b7602da` | `46157916372` success |
-| 7 | pending | pending |
+| 7 | `42973a2` | `46158490492` success |
 
 ## 3. Phase artifacts
 
