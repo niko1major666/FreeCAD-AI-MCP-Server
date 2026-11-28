@@ -31,8 +31,9 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `bridge_status` | 返回 pid、文档数、活动文档、队列深度、后端 |
 | `document_list` | 列出文档（名称、标签、文件、活动、对象数） |
 | `document_inspect` | 返回对象树、对象摘要、形状有效性、拓扑计数、紧凑参数 |
-| `model_create` | 编译 FeatureSpec（prismatic）并构建 PartDesign 特征树 |
-| `model_inspect` | 返回零件特征树、形状、拓扑计数与可复用的语义选择器 |
+| `model_create` | 编译 FeatureSpec（prismatic）并构建 PartDesign 特征树；`reuse=true` 复用同名 Body |
+| `model_modify` | 对已存 FeatureSpec 做增量 patch（参数/草图/操作）并在原 Body 上重建 |
+| `model_inspect` | 返回零件特征树、形状、拓扑计数、可复用语义选择器与 `feature_spec` |
 | `model_list` | 列出文档中的 Body/Sketch/Part 特征与角色 |
 | `assembly_create` | 编译 AssemblySpec（placement）并创建装配容器、应用零件 placement |
 | `assembly_add_joint` | 向已有装配记录一条编译后的 mate 并重新应用 placement |
@@ -46,6 +47,8 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 工具 description 已写明输入、前置条件、返回结构、典型失败模式；公共输入不含裸 Face/Edge 索引。
 Phase 3 只实现 `backend=placement`；`backend=native` 由编译器明确拒绝，不会静默回退。
 Phase 4 的尺寸标注是 best-effort，始终报告 `partial` 覆盖，不伪造“完整出图”。
+Phase 6 的 `model_modify` 保留 Body Name/Placement，便于装配/出图引用继续有效；重建在 FreeCAD
+构建阶段失败时不是事务性的。
 
 ## 3. MCP Resources
 
@@ -173,6 +176,16 @@ Phase 4：
 `freecad.exe` + `QT_QPA_PLATFORM=offscreen` 的 GUI bridge 验证真实视图投影、尺寸标注与
 PDF/SVG/DXF 文件；预期最后一行 `PHASE_4_ACCEPTANCE_OK`。详见 `docs/PHASE_4_REPORT.md`。
 
+Phase 6：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase6.py
+```
+
+对 100×60×12 板执行 `model_modify`（height=20、hole_diameter=12），再用 `model_create(reuse=true)`
+验证 Body 身份保持、bbox/体积更新；同时创建第二个 Body 并修改它。预期最后一行
+`PHASE_6_ACCEPTANCE_OK`。详见 `docs/PHASE_6_REPORT.md`。
+
 ## 6. 仓库结构
 
 ```text
@@ -195,6 +208,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 已完成（placement-first；原生 3.5 待定） |
 | 4 | `DrawingSpec` + TechDraw + ISO 比例 + PDF | 已完成（尺寸 partial；PDF/SVG 需 GUI） |
 | 5 | 打包、示例、一条命令启动 | 已完成 |
+| 6 | `model_modify` + PartDesign Body 复用 | 已完成 |
 
 ## 8. 本机探测结论
 

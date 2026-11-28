@@ -10,15 +10,17 @@ from .tools import MODULES
 
 INSTRUCTIONS = """You are connected to FreeCAD through a thin MCP operation layer.
 
-This is Phase 4: bridge, read-only inspection, prismatic modeling,
-placement-first assembly and declarative TechDraw drawings.
+This is Phase 6: bridge, read-only inspection, prismatic modeling
+(create/modify/reuse), placement-first assembly and declarative TechDraw drawings.
 
 Workflow:
 1. Call bridge_ping to verify the bridge and see the FreeCAD version.
 2. Call bridge_status for the active document and backend.
 3. Call document_list before inspecting.
 4. Call document_inspect for a compact object tree, validity and topology counts.
-5. Call model_create to build a prismatic part, then model_inspect/model_list.
+5. Call model_create to build a prismatic part; use model_modify for incremental
+   parameter/sketch/operation patches and model_create(reuse=true) to rebuild a Body
+   while preserving its Name/Placement. Then model_inspect/model_list.
 6. Call assembly_create with an AssemblySpec to place existing parts; follow with
    assembly_inspect/assembly_solve/assembly_add_joint as needed.
 7. Call drawing_create with a DrawingSpec, then drawing_export and drawing_inspect.
@@ -42,7 +44,7 @@ def create_server(bridge: FreeCADBridge | None = None) -> MCPServer:
     mcp = MCPServer(
         "FreeCAD AI 操作层",
         title="FreeCAD AI Operation Layer",
-        description="A declarative MCP operation layer for FreeCAD (Phase 4: modeling + assembly + drawings)",
+        description="A declarative MCP operation layer for FreeCAD (Phase 6: modeling + modify + assembly + drawings)",
         version=__version__,
         instructions=INSTRUCTIONS,
     )

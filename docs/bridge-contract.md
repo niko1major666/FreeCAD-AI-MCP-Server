@@ -151,7 +151,9 @@
 
 ### 4.5 `model.create`
 
-参数：`payload`（编译器产出的 FeatureSpec plan，包含 `name`、`sketches`、`operations`、`parameters`、可选 `document`）。
+参数：`payload`（编译器产出的 FeatureSpec plan，包含 `name`、`sketches`、`operations`、`parameters`、
+`spec`、可选 `document`）。`reuse=true` 时若同名 `PartDesign::Body` 已存在，则保留 Body 身份并重建其
+子特征；否则创建新 Body（同名时自动加后缀）。
 
 响应（bridge 原始 payload；MCP 层再包信封）：
 
@@ -166,10 +168,15 @@
   "features": ["Pad", "Pocket"],
   "selectors": ["sketch:base_profile", "hole:center_hole:inner_cylindrical"],
   "warnings": [],
+  "reused": false,
+  "removed": [],
   "objects_created": ["document:mounting_plate", "Body", "Sketch", "Sketch001", "Pad", "Pocket"],
   "objects_modified": []
 }
 ```
+
+Body 上的 `MCPFeatureSpec` 字符串属性保存原始 FeatureSpec，供 `model.spec` / `model.modify` 使用；
+该属性不会出现在 `model_list` 的公共 `parameters` 中。
 
 失败：schema/选择器/几何可行性错误由 MCP 编译器在调用 bridge 前返回；bridge 端的 `OPERATION_FAILED` 表示 FreeCAD 构建失败（如无效 B-Rep、fillet 选择器命中 0 条边）。
 
@@ -460,6 +467,28 @@ objects_modified}`；`store_prev=true` 时附 `previous`（重应用前的 place
 }
 ```
 
+### 4.18 `model.spec`
+
+内部方法：返回 Body 上保存的 FeatureSpec（供 `model_modify` 读取）。
+
+```json
+{"document": "plate", "object": "plate"}
+```
+
+响应：`{ok, document, object:{name,label,type}, spec, warnings, objects_created, objects_modified}`。
+无存储 spec 时返回 `NOT_FOUND`，并建议用 `model_create` 重建。
+
+### 4.19 `model.modify`
+
+参数：`{object, payload, document?}`。`payload` 是完整 patched FeatureSpec plan（含 `spec`）。
+bridge 解析 Body，删除其子 Sketch/Pad/Pocket/Fillet/Chamfer（保留 Origin），再按 payload 重建；
+Body Name/Label/Placement 不变，因此 assembly/drawing 对 Body 的引用保持有效。
+
+响应与 `model.create` 相同，并附 `reused: true`、`removed: [old child names]`、
+`objects_modified: [body.Name]`。典型失败：`NOT_FOUND`（Body）、`CONFLICT`（非 Body）、
+`OPERATION_FAILED`（重建后 B-Rep 无效）。重建不是事务性的：若新 spec 在 FreeCAD 构建阶段失败，
+旧子特征可能已被移除；MCP 编译器会先完成 schema/feasibility 校验以降低该风险。
+
 ## 5. MCP 工具信封与命名映射
 
 MCP 工具不直接返回 bridge 的原始 payload，而是统一包一层：
@@ -495,8 +524,10 @@ MCP 工具不直接返回 bridge 的原始 payload，而是统一包一层：
 | `list_documents` | `document_list` | `documents.list` |
 | `inspect_document` | `document_inspect` | `documents.inspect` |
 | `model_create` | `model_create` | `model.create` |
+| `model_modify` | `model_modify` | `model.modify` |
 | `model_inspect` | `model_inspect` | `model.inspect` |
 | `model_list` | `model_list` | `model.list` |
+| —（编译器内部） | — | `model.spec` |
 | `assembly_create` | `assembly_create` | `assembly.create` |
 | `assembly_add_joint` | `assembly_add_joint` | `assembly.add_joint` |
 | `assembly_solve` | `assembly_solve` | `assembly.solve` |

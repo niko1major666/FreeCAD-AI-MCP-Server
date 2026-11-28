@@ -2,8 +2,8 @@
 
 ## 1. Current state
 
-- Phase 1–5 complete.
-- Tests: `python -m pytest` → **179 passed**.
+- Phase 1–6 complete.
+- Tests: `python -m pytest` → **197 passed**.
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
 - Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including
@@ -21,6 +21,7 @@
 | 4A | `270d600` | `46156477795` success |
 | 4B/4C | `117550f` | `46156936049` success |
 | 5 | `e5acb88` | `46157296788` success |
+| 6 | pending | pending |
 
 ## 3. Phase artifacts
 
@@ -55,19 +56,27 @@
 - `tests/test_examples.py`
 - Report: `docs/PHASE_5_REPORT.md`
 
+### Phase 6 — model_modify + Body reuse
+- Patch compiler: `src/freecad_ai_mcp/compiler/feature_patch.py`
+- Bridge: `model.modify` / `model.spec` in `bridge/FreeCADMCPBridge/model.py`; `MCPFeatureSpec` metadata
+- Tools: `model_modify`, `model_create(reuse=true)`, `model_inspect.feature_spec`
+- Acceptance: `scripts/acceptance_phase6.py` → `PHASE_6_ACCEPTANCE_OK`
+- Report: `docs/PHASE_6_REPORT.md`
+
 ## 4. Decisions / limitations
 
 - Declarative Schema → compiler → bridge payload is the only main path; no arbitrary script execution.
 - Public assembly/drawing inputs never expose raw Face/Edge indices.
 - `model_create` creates one PartDesign Body per call; multi-body reuse is future work.
-- `model_modify` is not implemented (deferred).
+- `model_modify` rebuilds child features on the same Body; it preserves Name/Placement but is not
+  transactional if the FreeCAD build stage fails.
 - Native Assembly solver is inert in the probe; only enable after a movement assertion.
 - TechDraw headless cannot project model edges; DXF alone is not a complete drawing.
 - PDF/SVG export uses `TechDrawGui` in GUI mode; headless returns `GUI_REQUIRED`.
 
 ## 5. Next actions
 
-1. Choose the next product fork: `model_modify`, native Assembly 3.5, richer modeling, or drawing depth.
-2. Optional Phase 3.5 native Assembly spike (key product fork).
-3. Optional `model_modify` for incremental natural-language edits.
-4. Optional richer dimensioning (hole diameter/radius, explicit dimension list) and multi-sheet drawings.
+1. Optional Phase 3.5 native Assembly spike (key product fork).
+2. Expand modeling types (revolved/lofted/boolean) and multi-profile/multi-hole patches.
+3. Richer dimensioning (hole diameter/radius, explicit dimension list) and multi-sheet drawings.
+4. Release engineering: wheel/sdist and CI matrix.

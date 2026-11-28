@@ -6,6 +6,8 @@ PartDesign objects, then validates the resulting B-Rep.
 """
 from __future__ import annotations
 
+import json
+
 import FreeCAD  # type: ignore
 import Part  # type: ignore
 import Sketcher  # type: ignore
@@ -13,7 +15,7 @@ import Sketcher  # type: ignore
 App = FreeCAD  # FreeCAD exposes Vector/Rotation/Placement through the App alias
 
 from .inspect_utils import build_tree, object_summary, parameters, shape_summary
-from .protocol import NOT_FOUND, OPERATION_FAILED, UNSUPPORTED, ProtocolError
+from .protocol import CONFLICT, NOT_FOUND, OPERATION_FAILED, UNSUPPORTED, ProtocolError
 from .registry import method
 
 _PLANES = ("XY", "XZ", "YZ")
@@ -335,26 +337,67 @@ def _find_model(doc, name):
     raise ProtocolError(NOT_FOUND, f"Document {doc.Name} has no model object yet; call model_create first.")
 
 
-@method("model.create")
-def create_model(ctx, params):
-    payload = params.get("payload") or params
-    name = str(payload.get("name") or "Model")
-    doc, document_created = _document(payload.get("document"), name)
+def _write_feature_spec(body, spec) -> None:
+    if not isinstance(spec, dict):
+        return
+    try:
+        if "MCPFeatureSpec" not in list(getattr(body, "PropertiesList", []) or []):
+            body.addProperty("App::PropertyString", "MCPFeatureSpec", "MCP", "Stored FeatureSpec (JSON)")
+        body.MCPFeatureSpec = json.dumps(spec, ensure_ascii=False)
+    except Exception:
+        pass
 
-    created: list[str] = []
-    warnings: list[str] = []
-    if document_created:
-        created.append(f"document:{doc.Name}")
 
-    body = doc.addObject("PartDesign::Body", _unique_name(doc, name))
-    created.append(body.Name)
-    # A Body creates its Origin (and the XY/XZ/YZ planes) on first execute; the sketches
-    # below attach to those plane objects, so recompute right away.
+def _read_feature_spec(body):
+    try:
+        raw = getattr(body, "MCPFeatureSpec", None)
+        if not raw:
+            return None
+        value = json.loads(raw)
+        return value if isinstance(value, dict) else None
+    except Exception:
+        return None
+
+
+def _remove_body_features(doc, body) -> list[str]:
+    """Remove Body children in dependency order (leaves first), keeping Origin."""
+    candidates = [obj for obj in _model_objects(doc, body) if obj is not body]
+    remaining = list(candidates)
+    removed: list[str] = []
+    while remaining:
+        leaf = next(
+            (
+                obj
+                for obj in remaining
+                if not any(dependent in remaining for dependent in (getattr(obj, "InList", None) or []))
+            ),
+            None,
+        )
+        if leaf is None:
+            leaf = remaining[-1]
+        name = leaf.Name
+        try:
+            doc.removeObject(name)
+        except Exception as exc:
+            raise ProtocolError(
+                OPERATION_FAILED,
+                f"Could not remove feature {name} from {body.Name}: {exc}",
+                {"body": body.Name, "removed": removed},
+            ) from exc
+        removed.append(name)
+        remaining.remove(leaf)
+    try:
+        body.Tip = None
+    except Exception:
+        pass
     doc.recompute()
-    if _origin_plane(body, "XY") is None:
-        doc.recompute()
+    return removed
 
-    sketches = {}
+
+def _build_features(doc, body, payload: dict):
+    """Create sketches/features on a Body and return (sketches, features, tip, created)."""
+    created: list[str] = []
+    sketches: dict[str, object] = {}
     for sketch_spec in payload.get("sketches") or []:
         sketch = _add_sketch(doc, body, sketch_spec)
         sketches[str(sketch_spec["name"])] = sketch
@@ -396,6 +439,48 @@ def create_model(ctx, params):
     except Exception:
         pass
     doc.recompute()
+    return sketches, features, tip, created
+
+
+@method("model.create")
+def create_model(ctx, params):
+    payload = params.get("payload") or params
+    name = str(payload.get("name") or "Model")
+    doc, document_created = _document(payload.get("document"), name)
+
+    created: list[str] = []
+    warnings: list[str] = []
+    if document_created:
+        created.append(f"document:{doc.Name}")
+
+    existing = doc.getObject(name)
+    removed: list[str] = []
+    modified: list[str] = []
+    reused = False
+    if bool(payload.get("reuse")) and existing is not None:
+        if existing.TypeId != "PartDesign::Body":
+            raise ProtocolError(
+                CONFLICT,
+                f"Reuse target {name!r} is a {existing.TypeId}, not a PartDesign::Body.",
+                {"object": name, "type": existing.TypeId},
+            )
+        body = existing
+        removed = _remove_body_features(doc, body)
+        modified = [body.Name]
+        reused = True
+    else:
+        body = doc.addObject("PartDesign::Body", _unique_name(doc, name))
+        created.append(body.Name)
+        # A Body creates its Origin (and the XY/XZ/YZ planes) on first execute; the sketches
+        # below attach to those plane objects, so recompute right away.
+        doc.recompute()
+        if _origin_plane(body, "XY") is None:
+            doc.recompute()
+        if bool(payload.get("reuse")) and existing is None:
+            warnings.append("REUSE_TARGET_MISSING")
+
+    sketches, features, tip, feature_created = _build_features(doc, body, payload)
+    created.extend(feature_created)
 
     shape = getattr(tip, "Shape", None) if tip is not None else getattr(body, "Shape", None)
     summary = shape_summary(shape)
@@ -405,6 +490,7 @@ def create_model(ctx, params):
             f"The compiled part {body.Name} is not a valid B-Rep.",
             {"document": doc.Name, "object": body.Name, "shape": summary, "objects_created": created},
         )
+    _write_feature_spec(body, payload.get("spec"))
 
     return {
         "ok": True,
@@ -426,8 +512,92 @@ def create_model(ctx, params):
         "features": features,
         "selectors": _selectors_for(doc, body, shape),
         "warnings": warnings,
+        "reused": reused,
+        "removed": removed,
         "objects_created": created,
+        "objects_modified": modified,
+    }
+
+
+@method("model.spec")
+def get_model_spec(ctx, params):
+    doc, _created = _document(params.get("document"))
+    target = _find_model(doc, params.get("object"))
+    spec = _read_feature_spec(target)
+    if spec is None:
+        raise ProtocolError(
+            NOT_FOUND,
+            f"No stored FeatureSpec was found on {target.Name}.",
+            suggestion="Recreate the Body with model_create so it stores its FeatureSpec.",
+        )
+    return {
+        "ok": True,
+        "document": {
+            "name": doc.Name,
+            "label": doc.Label,
+            "active": (FreeCAD.ActiveDocument.Name if FreeCAD.ActiveDocument else None),
+            "object_count": len(doc.Objects),
+        },
+        "object": {"name": target.Name, "label": target.Label, "type": target.TypeId},
+        "spec": spec,
+        "warnings": [],
+        "objects_created": [],
         "objects_modified": [],
+    }
+
+
+@method("model.modify")
+def modify_model(ctx, params):
+    payload = params.get("payload") or params
+    name = str(params.get("object") or payload.get("object") or "").strip()
+    if not name:
+        raise ProtocolError(NOT_FOUND, "model.modify requires an object Name.")
+    doc, _created = _document(payload.get("document"))
+    body = doc.getObject(name)
+    if body is None:
+        raise ProtocolError(NOT_FOUND, f"Object not found: {name}")
+    if body.TypeId != "PartDesign::Body":
+        raise ProtocolError(
+            CONFLICT,
+            f"Object {name!r} is a {body.TypeId}, not a PartDesign::Body.",
+            {"object": name, "type": body.TypeId},
+        )
+    removed = _remove_body_features(doc, body)
+
+    sketches, features, tip, created = _build_features(doc, body, payload)
+    shape = getattr(tip, "Shape", None) if tip is not None else getattr(body, "Shape", None)
+    summary = shape_summary(shape)
+    if not summary.get("valid"):
+        raise ProtocolError(
+            OPERATION_FAILED,
+            f"The modified part {body.Name} is not a valid B-Rep.",
+            {"document": doc.Name, "object": body.Name, "shape": summary, "objects_created": created},
+        )
+    _write_feature_spec(body, payload.get("spec"))
+    return {
+        "ok": True,
+        "document": {
+            "name": doc.Name,
+            "label": doc.Label,
+            "active": (FreeCAD.ActiveDocument.Name if FreeCAD.ActiveDocument else None),
+            "object_count": len(doc.Objects),
+        },
+        "object": {
+            "name": body.Name,
+            "label": body.Label,
+            "type": body.TypeId,
+            "tip": tip.Name if tip is not None else None,
+        },
+        "shape": summary,
+        "valid": True,
+        "sketches": [sketch.Name for sketch in sketches.values()],
+        "features": features,
+        "selectors": _selectors_for(doc, body, shape),
+        "warnings": [],
+        "reused": True,
+        "removed": removed,
+        "objects_created": created,
+        "objects_modified": [body.Name],
     }
 
 
@@ -463,6 +633,9 @@ def inspect_model(ctx, params):
         if obj is not target
     ]
     model["selectors"] = _selectors_for(doc, target, shape)
+    feature_spec = _read_feature_spec(target)
+    if feature_spec is not None:
+        model["feature_spec"] = feature_spec
 
     warnings: list[str] = []
     if include_shape and not (model.get("shape") or {}).get("valid"):

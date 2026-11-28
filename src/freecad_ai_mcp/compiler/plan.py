@@ -74,6 +74,7 @@ class Plan:
                 for sketch in self.sketches
             ],
             "operations": self.operations,
+            "spec": self.spec,
         }
 
     def summary(self) -> dict:

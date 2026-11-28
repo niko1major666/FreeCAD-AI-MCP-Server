@@ -62,6 +62,8 @@ def parameters(obj) -> dict[str, Any]:
     for name in list(getattr(obj, "PropertiesList", [])):
         if name in ("Label", "Shape", "Base", "Tool", "Profile", "Support", "AttachmentSupport", "Placement"):
             continue
+        if name.startswith("MCP"):
+            continue
         try:
             type_id = obj.getTypeIdOfProperty(name)
         except Exception:
