@@ -280,6 +280,15 @@ Release（wheel/sdist）：
 
 预期最后一行 `RELEASE_VERIFY_OK 0.2.0`；artifacts 在 `dist/`。详见 `docs/RELEASING.md`。
 
+全链路审计：
+
+```powershell
+.\scripts\acceptance_all.ps1
+```
+
+串行运行 Phase 1/2/3/3.5/4/6/7/8/9/10 的 acceptance，预期最后一行 `ALL_ACCEPTANCE_OK`；
+详见 `docs/FINAL_AUDIT.md`。
+
 ## 6. 仓库结构
 
 ```text
@@ -309,6 +318,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 9 | lofted / 多孔 / 链式 boolean | 已完成 |
 | 10 | 显式尺寸（线性/孔径）+ 多页出图 | 已完成 |
 | 11 | 发布工程：wheel/sdist、v0.2.0、CI 矩阵 | 已完成 |
+| 12 | 最终全链路审计（10 个 acceptance + wheel） | 已完成 |
 
 ## 8. 本机探测结论
 

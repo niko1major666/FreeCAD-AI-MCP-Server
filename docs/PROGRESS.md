@@ -109,6 +109,11 @@
 - Wheel/sdist: `dist/freecad_ai_mcp-0.2.0-py3-none-any.whl` / `.tar.gz`
 - Report: `docs/PHASE_11_REPORT.md`; guide: `docs/RELEASING.md`
 
+### Final audit — v0.2.0
+- `scripts/acceptance_all.ps1` → `ALL_ACCEPTANCE_OK` (Phase 1/2/3/3.5/4/6/7/8/9/10)
+- `pytest` 232 passed; wheel/sdist verification `RELEASE_VERIFY_OK 0.2.0`
+- Report: `docs/FINAL_AUDIT.md`
+
 ## 4. Decisions / limitations
 
 - Declarative Schema → compiler → bridge payload is the only main path; no arbitrary script execution.
@@ -124,6 +129,6 @@
 
 ## 5. Next actions
 
-1. Final end-to-end audit: all acceptance scripts, clean wheel install, doc consistency.
+1. Final audit complete; repository is at v0.2.0 with a clean release build.
 2. Optional PyPI release / Linux/macOS CI.
 3. Native axial/distance, dimension chains, loft guide curves.
