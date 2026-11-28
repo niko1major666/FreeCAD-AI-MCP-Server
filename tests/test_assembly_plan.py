@@ -6,10 +6,12 @@ import json
 import pytest
 
 from freecad_ai_mcp.compiler.assembly_plan import (
-    ASSEMBLY_BACKEND_UNSUPPORTED,
     ASSEMBLY_CYCLE,
     ASSEMBLY_DUPLICATE_MATE_ID,
     ASSEMBLY_DUPLICATE_PART,
+    ASSEMBLY_NATIVE_GEOMETRY_REQUIRED,
+    ASSEMBLY_NATIVE_GROUND_REQUIRED,
+    ASSEMBLY_NATIVE_UNSUPPORTED_MATE,
     ASSEMBLY_OVERCONSTRAINED,
     ASSEMBLY_SCHEMA_INVALID,
     ASSEMBLY_SELF_MATE,
@@ -39,6 +41,13 @@ GEOMETRY = {
     },
     "cap": {"bottommost_planar_face": {"origin": [0, 0, 0], "z": [0, 0, -1], "x": [1, 0, 0]}},
 }
+
+
+def native_geometry():
+    geometry = json.loads(json.dumps(GEOMETRY))
+    geometry["plate"]["topmost_planar_face"]["subelement"] = "Face6"
+    geometry["riser"]["bottommost_planar_face"]["subelement"] = "Face5"
+    return geometry
 
 
 def spec(mates=None, parts=None, backend=None):
@@ -143,10 +152,50 @@ def test_auto_backend_resolves_to_placement():
     assert WARN_BACKEND_PLACEMENT in plan.warnings
 
 
-def test_native_backend_is_reserved_not_silently_downgraded():
-    error = expect_error(spec(backend="native"), ASSEMBLY_BACKEND_UNSUPPORTED)
-    assert error.retryable is False
-    assert "placement" in (error.hint or "")
+def test_native_backend_uses_subelements_and_pending_solver():
+    plan = compile_assembly(spec(backend="native"), geometry=native_geometry())
+    assert plan.backend == "native"
+    assert plan.requested_backend == "native"
+    assert plan.solver == {"status": "solved", "backend": "native", "iterations": 0}
+    payload = plan.payload()
+    assert payload["joints"][0]["a"]["subelement"] == "Face6"
+    assert payload["joints"][0]["b"]["subelement"] == "Face5"
+    assert plan.placements["riser"]["position"] == [0.0, 0.0, 0.0]
+
+
+def test_native_without_geometry_is_pending_for_dry_run():
+    plan = compile_assembly(spec(backend="native"))
+    assert plan.backend == "native"
+    assert plan.solver["status"] == "pending"
+    assert any(warning.startswith(WARN_GEOMETRY_UNAVAILABLE) for warning in plan.warnings)
+
+
+def test_native_requires_grounded_part():
+    parts = [
+        {"ref": "plate", "source": "Plate", "grounded": False},
+        {"ref": "riser", "source": "Riser"},
+    ]
+    expect_error(spec(backend="native", parts=parts), ASSEMBLY_NATIVE_GROUND_REQUIRED)
+
+
+def test_native_rejects_offset_and_reverse():
+    expect_error(
+        spec(backend="native", mates=[{**FIXED, "offset": 4.0}]),
+        ASSEMBLY_NATIVE_UNSUPPORTED_MATE,
+    )
+    expect_error(
+        spec(backend="native", mates=[{**FIXED, "type": "plane_coincident", "reverse": True}]),
+        ASSEMBLY_NATIVE_UNSUPPORTED_MATE,
+    )
+
+
+def test_native_rejects_deferred_mate():
+    mate = {"type": "axial", "a": "plate:hole_axis", "b": "riser:hole_axis"}
+    expect_error(spec(backend="native", mates=[mate]), ASSEMBLY_NATIVE_UNSUPPORTED_MATE)
+
+
+def test_native_requires_resolved_subelements():
+    expect_error(spec(backend="native"), ASSEMBLY_NATIVE_GEOMETRY_REQUIRED, geometry=GEOMETRY)
 
 
 def test_payload_is_bridge_ready_and_topology_free():

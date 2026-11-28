@@ -31,6 +31,9 @@ DEFERRED_MATES = ("axial", "distance")
 ASSEMBLY_SCHEMA_INVALID = "ASSEMBLY_SCHEMA_INVALID"
 ASSEMBLY_BACKEND_UNSUPPORTED = "ASSEMBLY_BACKEND_UNSUPPORTED"
 ASSEMBLY_BACKEND_INVALID = "ASSEMBLY_BACKEND_INVALID"
+ASSEMBLY_NATIVE_UNSUPPORTED_MATE = "ASSEMBLY_NATIVE_UNSUPPORTED_MATE"
+ASSEMBLY_NATIVE_GROUND_REQUIRED = "ASSEMBLY_NATIVE_GROUND_REQUIRED"
+ASSEMBLY_NATIVE_GEOMETRY_REQUIRED = "ASSEMBLY_NATIVE_GEOMETRY_REQUIRED"
 ASSEMBLY_DUPLICATE_PART = "ASSEMBLY_DUPLICATE_PART"
 ASSEMBLY_DUPLICATE_MATE_ID = "ASSEMBLY_DUPLICATE_MATE_ID"
 ASSEMBLY_SELF_MATE = "ASSEMBLY_SELF_MATE"
@@ -354,15 +357,8 @@ def compile_assembly(
             f"backend {requested!r} is not supported.",
             hint="Use 'placement' (default), 'auto' or 'native'.",
         )
-    if requested == "native":
-        raise AssemblyCompileError(
-            ASSEMBLY_BACKEND_UNSUPPORTED,
-            "backend='native' (FreeCAD Assembly joints) is reserved and not implemented in Phase 3A.",
-            hint="Use backend='placement' or 'auto'; the native recipe stays in PHASE_3_PLAN.md §5/§7.",
-            retryable=False,
-        )
     warnings: list[str] = []
-    backend = "placement"
+    backend = "native" if requested == "native" else "placement"
     if requested == "auto":
         warnings.append(WARN_BACKEND_PLACEMENT)
 
@@ -374,43 +370,89 @@ def compile_assembly(
     child_of = _child_map(mates, {part["ref"]: part["grounded"] for part in parts})
     order = _solve_order(mates, child_of)
 
-    frames = {part["ref"]: placement_to_frame(part["placement"]) for part in parts}
     placements = {part["ref"]: dict(part["placement"]) for part in parts}
     solved: set[str] = set()
     missing_geometry: list[str] = []
-    for mate in order:
-        if mate["type"] in DEFERRED_MATES:
-            warnings.append(f"{WARN_MATE_NOT_SOLVED}:{mate['name']} ({mate['type']})")
-            continue
-        parent_local, a_subelement = _port_frame(geometry, mate["a"])
-        child_local, b_subelement = _port_frame(geometry, mate["b"])
-        if a_subelement:
-            mate["a_subelement"] = a_subelement
-        if b_subelement:
-            mate["b_subelement"] = b_subelement
-        if parent_local is None or child_local is None:
-            missing_geometry.append(mate["name"])
-            continue
-        parent_global = frames[mate["a"].part].compose(parent_local)
-        planar = mate["a"].kind == "planar" and mate["b"].kind == "planar"
-        mirror = planar and not mate["reverse"]
-        result = solve_rigid_mate(parent_global, child_local, offset=mate["offset"], mirror=mirror)
-        frames[mate["b"].part] = result
-        placements[mate["b"].part] = result.as_placement()
-        solved.add(mate["name"])
-        warnings.extend(
-            contact_warnings(
-                parent_global,
-                result,
-                child_local,
-                offset=mate["offset"],
-                axial=mate["a"].kind == "axial",
+    if backend == "native":
+        if not any(part["grounded"] for part in parts):
+            raise AssemblyCompileError(
+                ASSEMBLY_NATIVE_GROUND_REQUIRED,
+                "backend='native' requires at least one grounded part.",
+                hint="Set grounded:true on the fixed base part.",
+                retryable=False,
             )
-        )
-    if missing_geometry:
-        warnings.append(f"{WARN_GEOMETRY_UNAVAILABLE}:{','.join(missing_geometry)}")
-
-    status = "solved" if len(solved) == len(mates) else "partial"
+        for mate in mates:
+            if mate["type"] not in RIGID_MATES:
+                raise AssemblyCompileError(
+                    ASSEMBLY_NATIVE_UNSUPPORTED_MATE,
+                    f"Native backend does not support mate {mate['name']!r} ({mate['type']}).",
+                    hint="Phase 3.5 native supports fixed / plane_coincident with offset=0.",
+                    details={"mate": mate["name"], "type": mate["type"]},
+                    retryable=False,
+                )
+            if mate["offset"] != 0.0 or mate["reverse"]:
+                raise AssemblyCompileError(
+                    ASSEMBLY_NATIVE_UNSUPPORTED_MATE,
+                    f"Native mate {mate['name']!r} has offset/reverse, which is not implemented.",
+                    hint="Use offset=0 and reverse=false for native; use placement for offsets.",
+                    details={"mate": mate["name"], "offset": mate["offset"], "reverse": mate["reverse"]},
+                    retryable=False,
+                )
+            if geometry is not None:
+                _parent_local, a_subelement = _port_frame(geometry, mate["a"])
+                _child_local, b_subelement = _port_frame(geometry, mate["b"])
+                if a_subelement:
+                    mate["a_subelement"] = a_subelement
+                if b_subelement:
+                    mate["b_subelement"] = b_subelement
+                if not a_subelement or not b_subelement:
+                    raise AssemblyCompileError(
+                        ASSEMBLY_NATIVE_GEOMETRY_REQUIRED,
+                        f"Native mate {mate['name']!r} is missing a resolved face for a/b.",
+                        hint="Ensure assembly.geometry returns subelement face references for both ports.",
+                        details={"mate": mate["name"]},
+                        retryable=True,
+                    )
+                solved.add(mate["name"])
+            else:
+                missing_geometry.append(mate["name"])
+        if missing_geometry:
+            warnings.append(f"{WARN_GEOMETRY_UNAVAILABLE}:{','.join(missing_geometry)}")
+        status = "pending" if geometry is None else ("solved" if len(solved) == len(mates) else "partial")
+    else:
+        frames = {part["ref"]: placement_to_frame(part["placement"]) for part in parts}
+        for mate in order:
+            if mate["type"] in DEFERRED_MATES:
+                warnings.append(f"{WARN_MATE_NOT_SOLVED}:{mate['name']} ({mate['type']})")
+                continue
+            parent_local, a_subelement = _port_frame(geometry, mate["a"])
+            child_local, b_subelement = _port_frame(geometry, mate["b"])
+            if a_subelement:
+                mate["a_subelement"] = a_subelement
+            if b_subelement:
+                mate["b_subelement"] = b_subelement
+            if parent_local is None or child_local is None:
+                missing_geometry.append(mate["name"])
+                continue
+            parent_global = frames[mate["a"].part].compose(parent_local)
+            planar = mate["a"].kind == "planar" and mate["b"].kind == "planar"
+            mirror = planar and not mate["reverse"]
+            result = solve_rigid_mate(parent_global, child_local, offset=mate["offset"], mirror=mirror)
+            frames[mate["b"].part] = result
+            placements[mate["b"].part] = result.as_placement()
+            solved.add(mate["name"])
+            warnings.extend(
+                contact_warnings(
+                    parent_global,
+                    result,
+                    child_local,
+                    offset=mate["offset"],
+                    axial=mate["a"].kind == "axial",
+                )
+            )
+        if missing_geometry:
+            warnings.append(f"{WARN_GEOMETRY_UNAVAILABLE}:{','.join(missing_geometry)}")
+        status = "solved" if len(solved) == len(mates) else "partial"
     return AssemblyPlan(
         spec=dict(spec),
         name=str(spec["name"]),

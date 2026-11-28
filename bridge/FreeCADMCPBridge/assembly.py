@@ -19,6 +19,9 @@ created and the native solver is never called.
 from __future__ import annotations
 
 import json
+import os
+import sys
+import time
 from typing import Any
 
 import FreeCAD  # type: ignore
@@ -242,16 +245,18 @@ def _add_to_group(assembly, obj) -> bool:
     return True
 
 
-def _ensure_joint_group(assembly) -> None:
-    """Keep the standard Joints group for GUI compatibility; no native joints are created."""
+def _ensure_joint_group(assembly):
+    """Keep the standard Joints group for GUI compatibility; return the group."""
     try:
         for child in list(getattr(assembly, "Group", []) or []):
             if getattr(child, "TypeId", "") == _JOINT_GROUP_TYPE:
-                return
-        assembly.newObject(_JOINT_GROUP_TYPE, "Joints")
+                return child
     except Exception:
-        # A Joints group is not required for the placement backend.
         pass
+    try:
+        return assembly.newObject(_JOINT_GROUP_TYPE, "Joints")
+    except Exception:
+        return None
 
 # --------------------------------------------------------------------------- placements
 def _freecad_placement(raw: dict[str, Any] | None):
@@ -354,7 +359,7 @@ def _read_meta(assembly) -> tuple[list[dict], list[dict], str, list[str]]:
     joints = _load_json(assembly, "MCPJoints", [])
     warnings = _load_json(assembly, "MCPWarnings", [])
     backend = str(getattr(assembly, "MCPBackend", "") or "placement")
-    if backend not in ("placement", "auto"):
+    if backend not in ("placement", "auto", "native"):
         backend = "placement"
     return (
         [item for item in parts if isinstance(item, dict)],
@@ -899,6 +904,133 @@ def inspect_geometry(ctx, params):
         "objects_modified": [],
     }
 
+def _native_joint_module():
+    folder = os.path.join(FreeCAD.getResourceDir(), "Mod", "Assembly")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    try:
+        import JointObject  # type: ignore
+    except Exception as exc:
+        _fail(
+            UNSUPPORTED,
+            f"FreeCAD Assembly JointObject is not importable: {exc}",
+            suggestion="Use FreeCAD 1.0 with the Assembly workbench installed.",
+        )
+    return JointObject
+
+
+def _native_face_vertex(obj, entry: dict) -> tuple[str, str]:
+    face_name = str(entry.get("subelement") or "")
+    if not face_name.startswith("Face") or not face_name[4:].isdigit():
+        _fail(
+            UNSUPPORTED,
+            f"Native joint requires a resolved planar/cylindrical face, got {face_name!r}.",
+            suggestion="Re-run assembly.geometry and use backend='placement' if the port has no face.",
+        )
+    index = int(face_name[4:])
+    try:
+        obj.Shape.Faces[index - 1]
+    except Exception as exc:
+        _fail(
+            OPERATION_FAILED,
+            f"{obj.Name} has no {face_name}: {exc}",
+            suggestion="Topology changed; re-run assembly.geometry before solving.",
+        )
+    # Passing the face as the vertex selects face.CenterOfGravity in
+    # UtilsAssembly.findPlacement, giving a deterministic centered contact.
+    face_path = f"{obj.Name}.{face_name}"
+    return face_path, face_path
+
+
+def _native_reference(assembly, obj, entry: dict):
+    face_path, vertex_path = _native_face_vertex(obj, entry)
+    return [assembly, [face_path, vertex_path]]
+
+
+def _clear_native_joint_objects(doc, group, names: list[str], *, include_grounds: bool = False) -> None:
+    targets = {str(name) for name in names if name}
+    if group is None:
+        return
+    for obj in list(getattr(group, "Group", []) or []):
+        if getattr(obj, "TypeId", "") != "App::FeaturePython":
+            continue
+        if obj.Name in targets or (include_grounds and obj.Name.startswith("Ground_")):
+            try:
+                doc.removeObject(obj.Name)
+            except Exception:
+                pass
+    doc.recompute()
+
+
+def _native_build(doc, assembly, records: list[dict], joints: list[dict], *, ground: bool = True):
+    """Create GroundedJoint + Fixed joints and let setJointConnectors/preSolve move parts."""
+    JointObject = _native_joint_module()
+    group = _ensure_joint_group(assembly)
+    if group is None:
+        _fail(UNSUPPORTED, f"Could not create a JointGroup in {assembly.Name}.")
+    by_ref = {}
+    for record in records:
+        obj = doc.getObject(record.get("source"))
+        if obj is None:
+            _fail(NOT_FOUND, f"Recorded part {record.get('source')!r} no longer exists.")
+        by_ref[record["ref"]] = obj
+    before = {ref: _placement_of(obj) for ref, obj in by_ref.items()}
+    created: list[str] = []
+    grounded: list[str] = []
+    if ground:
+        for record in records:
+            if not record.get("grounded"):
+                continue
+            part = by_ref[record["ref"]]
+            ground_obj = group.newObject("App::FeaturePython", f"Ground_{record['ref']}")
+            JointObject.GroundedJoint(ground_obj, part)
+            created.append(ground_obj.Name)
+            grounded.append(record["ref"])
+    if not joints:
+        doc.recompute()
+        return created, {}, 0, before, grounded
+    for joint in joints:
+        side_a = joint.get("a") or {}
+        side_b = joint.get("b") or {}
+        part_a = by_ref.get(side_a.get("part"))
+        part_b = by_ref.get(side_b.get("part"))
+        if part_a is None or part_b is None:
+            _fail(
+                CONFLICT,
+                f"Native joint {joint.get('name')!r} references an unknown part.",
+                details={"a": side_a.get("part"), "b": side_b.get("part")},
+            )
+        joint_obj = group.newObject("App::FeaturePython", str(joint.get("name") or "Joint"))
+        JointObject.Joint(joint_obj, JointObject.JointTypes.index("Fixed"))
+        refs = [
+            _native_reference(assembly, part_a, side_a),
+            _native_reference(assembly, part_b, side_b),
+        ]
+        try:
+            joint_obj.Proxy.setJointConnectors(joint_obj, refs)
+        except Exception as exc:
+            _fail(
+                OPERATION_FAILED,
+                f"Native joint {joint.get('name')!r} failed: {exc}",
+                suggestion="Check face/vertex paths; keep backend='placement' as fallback.",
+                details={"a": refs[0][1], "b": refs[1][1]},
+            )
+        created.append(joint_obj.Name)
+    doc.recompute()
+    status_code = int(assembly.solve())
+    doc.recompute()
+    moved: dict[str, dict] = {}
+    for record in records:
+        if record.get("grounded"):
+            continue
+        obj = by_ref[record["ref"]]
+        old = before.get(record["ref"])
+        new = _placement_of(obj)
+        if old is not None and not _same_placement(old, obj):
+            moved[record["ref"]] = {"before": old, "after": new}
+    return created, moved, status_code, before, grounded
+
+
 @method("assembly.create")
 def create_assembly(ctx, params):
     payload = params.get("payload") or params
@@ -910,11 +1042,11 @@ def create_assembly(ctx, params):
     backend = str(payload.get("backend") or "placement")
     if backend == "auto":
         backend = "placement"
-    if backend != "placement":
+    if backend not in ("placement", "native"):
         _fail(
             UNSUPPORTED,
-            f"Assembly backend {backend!r} is not implemented in Phase 3B; only placement is available.",
-            suggestion="Use backend='placement' or 'auto'. Native joints are deferred to Phase 3.5.",
+            f"Assembly backend {backend!r} is not implemented; use placement or native.",
+            suggestion="Use backend='placement' or backend='native' (fixed/plane offset=0).",
             retryable=False,
         )
     doc = _document(payload.get("document"))
@@ -924,7 +1056,8 @@ def create_assembly(ctx, params):
     raw_joints = payload.get("joints") or []
     if not isinstance(raw_joints, list):
         _fail(INVALID_PARAMS, "Assembly payload joints[] must be an array.")
-    joints = [_sanitize_joint(joint) for joint in raw_joints if isinstance(joint, dict)]
+    native_joints = [dict(joint) for joint in raw_joints if isinstance(joint, dict)]
+    joints = [_sanitize_joint(joint) for joint in native_joints]
     placements = payload.get("placements") or {}
     if not isinstance(placements, dict):
         _fail(INVALID_PARAMS, "Assembly payload placements must be an object keyed by parts[].ref.")
@@ -971,6 +1104,62 @@ def create_assembly(ctx, params):
     records, record_modified, record_warnings = _build_records(doc, assembly, raw_parts, placements)
     modified.update(record_modified)
     doc.recompute()
+    if backend == "native":
+        _clear_native_joint_objects(
+            doc,
+            _ensure_joint_group(assembly),
+            [str(joint.get("name") or "") for joint in native_joints],
+            include_grounds=True,
+        )
+        native_created, moved, status_code, _before, grounded = _native_build(
+            doc, assembly, records, native_joints
+        )
+        created.extend(native_created)
+        warnings = _dedupe(list(payload.get("warnings") or []) + record_warnings)
+        if joints and not moved:
+            warnings.append("NATIVE_NO_MOVEMENT")
+        placements_out = _actual_placements(doc, records)
+        _write_meta(assembly, records, joints, backend, warnings)
+        doc.recompute()
+        by_ref = {record["ref"]: record for record in records}
+        for ref in moved:
+            record = by_ref.get(ref)
+            obj = doc.getObject(record.get("source")) if record else None
+            if obj is not None:
+                modified.add(obj.Name)
+        solver = {
+            "status": "solved" if status_code == 0 else "not_converged",
+            "backend": "native",
+            "iterations": 0,
+        }
+        native = {
+            "grounded": grounded,
+            "moved": moved,
+            "solver_code": status_code,
+        }
+        if status_code != 0:
+            _fail(
+                OPERATION_FAILED,
+                f"Native assembly solver returned status {status_code}.",
+                suggestion="Check joint references; fall back to backend='placement' if needed.",
+                solver=solver,
+                native=native,
+            )
+        return {
+            "ok": True,
+            "assembly": _assembly_info(assembly),
+            "document": _doc_info(doc),
+            "parts": records,
+            "joints": joints,
+            "backend": backend,
+            "placements": placements_out,
+            "solver": solver,
+            "native": native,
+            "warnings": warnings,
+            "objects_created": created,
+            "objects_modified": sorted(modified),
+        }
+
     verify = _verify_records(doc, records, placements)
     warnings = _dedupe(list(payload.get("warnings") or []) + record_warnings + verify)
     _write_meta(assembly, records, joints, backend, warnings)
@@ -994,22 +1183,22 @@ def create_assembly(ctx, params):
 def add_joint(ctx, params):
     doc = _document(params.get("document"))
     assembly = _assembly_object(doc, str(params.get("assembly") or ""))
-    joint = params.get("joint") or {}
-    if not isinstance(joint, dict):
+    raw_joint = params.get("joint") or {}
+    if not isinstance(raw_joint, dict):
         _fail(INVALID_PARAMS, "joint must be a compiled joint object.")
-    joint = _sanitize_joint(joint)
+    joint = _sanitize_joint(raw_joint)
     if not joint.get("name") or not joint.get("type"):
         _fail(INVALID_PARAMS, "joint.name and joint.type are required.")
-    backend = str(params.get("backend") or "")
-    if backend and backend != "placement":
+    requested_backend = str(params.get("backend") or "")
+    if requested_backend and requested_backend not in ("placement", "native"):
         _fail(
             UNSUPPORTED,
-            f"Assembly backend {backend!r} is not implemented in Phase 3B; only placement is available.",
-            suggestion="Use backend='placement' or 'auto'.",
+            f"Assembly backend {requested_backend!r} is not implemented; use placement or native.",
+            suggestion="Use backend='placement' or backend='native'.",
             retryable=False,
         )
     parts_meta, joints_meta, stored_backend, stored_warnings = _read_meta(assembly)
-    backend = "placement"
+    backend = requested_backend or stored_backend or "placement"
     placements = params.get("placements") or {}
     if not isinstance(placements, dict):
         _fail(INVALID_PARAMS, "placements must be an object keyed by parts[].ref.")
@@ -1034,6 +1223,57 @@ def add_joint(ctx, params):
             )
     joints = [item for item in joints_meta if item.get("name") != joint.get("name")]
     joints.append(joint)
+    if backend == "native":
+        _clear_native_joint_objects(
+            doc, _ensure_joint_group(assembly), [str(joint.get("name") or "")]
+        )
+        native_created, moved, status_code, _before, grounded = _native_build(
+            doc, assembly, records, [dict(raw_joint)], ground=False
+        )
+        warnings = _dedupe(
+            list(params.get("warnings") or []) + stored_warnings + record_warnings
+        )
+        if not moved:
+            warnings.append("NATIVE_NO_MOVEMENT")
+        placements_out = _actual_placements(doc, records)
+        _write_meta(assembly, records, joints, backend, warnings)
+        doc.recompute()
+        modified_names = set(modified)
+        modified_names.add(assembly.Name)
+        by_ref = {record["ref"]: record for record in records}
+        for ref in moved:
+            record = by_ref.get(ref)
+            obj = doc.getObject(record.get("source")) if record else None
+            if obj is not None:
+                modified_names.add(obj.Name)
+        solver = {
+            "status": "solved" if status_code == 0 else "not_converged",
+            "backend": "native",
+            "iterations": 0,
+        }
+        native = {"grounded": grounded, "moved": moved, "solver_code": status_code}
+        if status_code != 0:
+            _fail(
+                OPERATION_FAILED,
+                f"Native assembly solver returned status {status_code}.",
+                suggestion="Check joint references; fall back to backend='placement' if needed.",
+                solver=solver,
+                native=native,
+            )
+        return {
+            "ok": True,
+            "assembly": _assembly_info(assembly),
+            "joint": joint,
+            "parts": records,
+            "backend": backend,
+            "placements": placements_out,
+            "solver": solver,
+            "native": native,
+            "warnings": warnings,
+            "objects_created": native_created,
+            "objects_modified": sorted(modified_names),
+        }
+
     doc.recompute()
     verify = _verify_records(doc, records, placements)
     warnings = _dedupe(list(params.get("warnings") or []) + stored_warnings + record_warnings + verify)
@@ -1067,6 +1307,48 @@ def solve_assembly(ctx, params):
             suggestion="Call assembly_create (or assembly_add_joint) before assembly_solve.",
         )
     previous = _actual_placements(doc, [dict(record) for record in parts_meta])
+    if backend == "native":
+        status_code = int(assembly.solve())
+        doc.recompute()
+        placements_out = _actual_placements(doc, parts_meta)
+        modified_native: set[str] = set()
+        by_ref = {record["ref"]: record for record in parts_meta}
+        for ref, old in previous.items():
+            record = by_ref.get(ref)
+            obj = doc.getObject(record.get("source")) if record else None
+            if obj is None:
+                continue
+            if old is not None and not _same_placement(old, obj):
+                modified_native.add(obj.Name)
+        warnings = _dedupe(list(stored_warnings))
+        solver = {
+            "status": "solved" if status_code == 0 else "not_converged",
+            "backend": "native",
+            "iterations": 0,
+        }
+        result = {
+            "ok": True,
+            "assembly": _assembly_info(assembly),
+            "backend": backend,
+            "placements": placements_out,
+            "solver": solver,
+            "native": {"solver_code": status_code},
+            "warnings": warnings,
+            "objects_created": [],
+            "objects_modified": sorted(modified_native),
+        }
+        if params.get("store_prev"):
+            result["previous"] = previous
+        if status_code != 0:
+            _fail(
+                OPERATION_FAILED,
+                f"Native assembly solver returned status {status_code}.",
+                suggestion="Check joint references; fall back to backend='placement' if needed.",
+                solver=solver,
+                native=result["native"],
+            )
+        return result
+
     expected = {
         record["ref"]: record.get("placement")
         for record in parts_meta

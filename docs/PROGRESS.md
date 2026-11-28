@@ -2,8 +2,8 @@
 
 ## 1. Current state
 
-- Phase 1–7 complete.
-- Tests: `python -m pytest` → **209 passed**.
+- Phase 1–7 complete; native fixed/plane assembly enabled.
+- Tests: `python -m pytest` → **214 passed**.
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
 - Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including
@@ -18,6 +18,7 @@
 | 3A | `9642e6b` | included in 3B push |
 | 3B | `0b07166` | `46155739963` success |
 | 3C | `74e184d` | `46155844935` success |
+| 3.5 | pending | pending |
 | 4A | `270d600` | `46156477795` success |
 | 4B/4C | `117550f` | `46156936049` success |
 | 5 | `e5acb88` | `46157296788` success |
@@ -42,7 +43,13 @@
 - Bridge/tools: `bridge/FreeCADMCPBridge/assembly.py`, `tools/assembly_tools.py`
 - Acceptance: `scripts/acceptance_phase3.py` → `PHASE_3_ACCEPTANCE_OK`
 - Report: `docs/PHASE_3_REPORT.md`
-- Native joints remain deferred; `backend="native"` is rejected.
+- Phase 3.5 native fixed/plane is enabled; see below.
+
+### Phase 3.5 — native Assembly joints
+- Compiler: `backend=native`, fixed/plane offset=0, grounded + face subelement required
+- Bridge: GroundedJoint + Fixed joint via `setJointConnectors`; `AssemblyObject.solve()`
+- Acceptance: `scripts/acceptance_phase3_native.py` → `PHASE_3_5_ACCEPTANCE_OK`
+- Report: `docs/PHASE_3_5_REPORT.md`
 
 ### Phase 4 — declarative TechDraw
 - Schema/compiler: `docs/schemas/drawing_spec.{md,json}`, `compiler/drawing_*.py`
@@ -80,13 +87,13 @@
   transactional if the FreeCAD build stage fails.
 - `revolved` accepts one revolve; `boolean` accepts one fuse/common/cut. Boolean results are
   `Part::*` features, not PartDesign Bodies, so they cannot be `model_modify` targets.
-- Native Assembly solver is inert in the probe; only enable after a movement assertion.
+- Native Assembly supports fixed/plane_coincident with offset=0; axial/distance native are not implemented.
 - TechDraw headless cannot project model edges; DXF alone is not a complete drawing.
 - PDF/SVG export uses `TechDrawGui` in GUI mode; headless returns `GUI_REQUIRED`.
 
 ## 5. Next actions
 
-1. Optional Phase 3.5 native Assembly spike (key product fork).
+1. Native axial/distance and auto-native pre-check.
 2. lofted / multi-profile / multi-hole and chained boolean combinations.
 3. Richer dimensioning (hole diameter/radius, explicit dimension list) and multi-sheet drawings.
 4. Release engineering: wheel/sdist and CI matrix.

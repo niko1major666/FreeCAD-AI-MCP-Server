@@ -282,10 +282,12 @@ async def _verify(server_env: dict) -> None:
             assert "plate:topmost_planar_face" in selector_error.data["available_selectors"], selector_error.data
 
             native_error = await _expect_error(
-                session, "assembly_create", {"spec": assembly_spec("native")}
+                session,
+                "assembly_create",
+                {"spec": assembly_spec("native", {**FIXED_MATE, "offset": 5.0})},
             )
-            assert native_error is not None, "native backend did not raise MCPError"
-            assert native_error.data["code"] == "ASSEMBLY_BACKEND_UNSUPPORTED", native_error.data
+            assert native_error is not None, "native offset did not raise MCPError"
+            assert native_error.data["code"] == "ASSEMBLY_NATIVE_UNSUPPORTED_MATE", native_error.data
             assert native_error.data["retryable"] is False, native_error.data
 
             print("PHASE_3_ACCEPTANCE_OK")

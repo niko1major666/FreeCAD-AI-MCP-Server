@@ -32,8 +32,9 @@ Rules:
 - Never guess document or object names; use document_list/document_inspect first.
 - Raw Face/Edge indices are not part of the public contract. Use semantic ports
   such as topmost_planar_face, bottommost_planar_face, hole_axis and mount_face:<name>.
-- Phase 3 assembly is placement-first; native Assembly joints are deferred and
-  backend='native' is rejected by the compiler.
+- Phase 3 defaults to placement; backend='native' supports fixed/plane_coincident with
+  offset=0, one grounded part and resolved face subelements. Native failures do not
+  silently fall back to placement.
 - Drawing dimensions are best-effort and report partial coverage; never claim
   complete dimensioning.
 - Do not use any GUI automation; all operations go through the bridge.

@@ -35,9 +35,9 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `model_modify` | 对已存 FeatureSpec 做增量 patch（参数/草图/操作）并在原 Body 上重建 |
 | `model_inspect` | 返回零件特征树、形状、拓扑计数、可复用语义选择器与 `feature_spec` |
 | `model_list` | 列出文档中的 Body/Sketch/Part 特征与角色 |
-| `assembly_create` | 编译 AssemblySpec（placement）并创建装配容器、应用零件 placement |
-| `assembly_add_joint` | 向已有装配记录一条编译后的 mate 并重新应用 placement |
-| `assembly_solve` | 重新应用并校验已存的 placement 解 |
+| `assembly_create` | 编译 AssemblySpec（placement 或 native fixed/plane）并创建装配/原生 joint |
+| `assembly_add_joint` | 向已有装配记录一条编译后的 mate；placement 重应用，native 创建 Fixed joint |
+| `assembly_solve` | placement 重放校验 / native 调用 AssemblyObject.solve |
 | `assembly_inspect` | 返回装配的零件、joint 记录、placement 与 solver 状态 |
 | `assembly_list` | 列出文档中的装配容器 |
 | `drawing_create` | 编译 DrawingSpec：ISO 比例、视图布局、TechDraw 页面/视图/尺寸 |
@@ -45,7 +45,8 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `drawing_inspect` | 返回页面、视图、比例、尺寸、输出文件与最后导出信息 |
 
 工具 description 已写明输入、前置条件、返回结构、典型失败模式；公共输入不含裸 Face/Edge 索引。
-Phase 3 只实现 `backend=placement`；`backend=native` 由编译器明确拒绝，不会静默回退。
+Phase 3 默认 placement-first；`backend=native` 支持 fixed/plane_coincident（offset=0、至少一个
+grounded part、两边有 face subelement），失败不静默回退。
 Phase 4 的尺寸标注是 best-effort，始终报告 `partial` 覆盖，不伪造“完整出图”。
 Phase 6 的 `model_modify` 保留 Body Name/Placement，便于装配/出图引用继续有效；重建在 FreeCAD
 构建阶段失败时不是事务性的。
@@ -163,8 +164,18 @@ Phase 3：
 
 用 `model_create` 生成两个 prismatic 零件，再通过 `assembly_create`（fixed mate）、`assembly_inspect`、
 `assembly_solve`、`assembly_add_joint`（plane_coincident offset=5）与 `assembly_list` 验证 placement
-装配；同时覆盖非法选择器与 `backend=native` 拒绝路径。预期最后一行 `PHASE_3_ACCEPTANCE_OK`。
+装配；同时覆盖非法选择器与 native offset 拒绝路径。预期最后一行 `PHASE_3_ACCEPTANCE_OK`。
 详见 `docs/PHASE_3_REPORT.md`。
+
+Phase 3.5（原生 Assembly joint）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase3_native.py
+```
+
+创建两个零件并以 `backend=native` 装配；断言 Riser 从 z=0 移动到板顶 z=10、GroundedJoint/Fixed joint
+存在、`AssemblyObject.solve()` 返回 0。预期最后一行 `PHASE_3_5_ACCEPTANCE_OK`。
+详见 `docs/PHASE_3_5_REPORT.md`。
 
 Phase 4：
 
@@ -215,7 +226,8 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 |---|---|---|
 | 1 | 桥接 + 只读 | 已完成 |
 | 2 | `FeatureSpec` + 编译器（prismatic） | 已完成 |
-| 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 已完成（placement-first；原生 3.5 待定） |
+| 3 | `AssemblySpec` + 原生 Assembly joint / placement fallback | 已完成（placement + native fixed/plane） |
+| 3.5 | 原生 Assembly `setJointConnectors` + movement assertion | 已完成 |
 | 4 | `DrawingSpec` + TechDraw + ISO 比例 + PDF | 已完成（尺寸 partial；PDF/SVG 需 GUI） |
 | 5 | 打包、示例、一条命令启动 | 已完成 |
 | 6 | `model_modify` + PartDesign Body 复用 | 已完成 |

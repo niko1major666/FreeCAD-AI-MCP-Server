@@ -1,9 +1,10 @@
-"""Placement-first assembly tools: assembly_create/add_joint/solve/inspect/list.
+"""Assembly tools: assembly_create/add_joint/solve/inspect/list.
 
 The MCP server validates an AssemblySpec, asks the bridge for part-local port
-frames (semantic ports only, never Face/Edge indices), compiles deterministic
-placements, and sends the compiled payload to the bridge. The bridge executes
-placements only; native Assembly joints remain deferred to Phase 3.5.
+frames (semantic ports only, never Face/Edge indices), and sends the compiled
+payload to the bridge. The bridge supports deterministic placement and native
+Assembly Fixed/GroundedJoint (Phase 3.5). Native is explicit: backend='native'
+requires fixed/plane_coincident with offset=0, a grounded part and resolved faces.
 """
 from __future__ import annotations
 
@@ -162,22 +163,27 @@ def _select_joint(joints: list[dict], selector: int | str | None) -> dict:
 def register(mcp, bridge) -> None:
     @mcp.tool()
     def assembly_create(spec: dict[str, Any], document: str | None = None, dry_run: bool = False) -> dict:
-        """Compile an AssemblySpec (placement backend) and build the assembly.
+        """Compile an AssemblySpec (placement or native backend) and build the assembly.
 
         Input:
           - spec: an AssemblySpec object (see resource schema://assembly). Parts reference
             existing document objects via `source` and mates use semantic ports such as
             topmost_planar_face, bottommost_planar_face, hole_axis or mount_face:<name>.
+            backend='placement' (default/auto) applies deterministic placements;
+            backend='native' creates GroundedJoint + Fixed joints for fixed/plane mates
+            with offset=0 and at least one grounded part.
             Raw topology indices are rejected by the schema.
           - document: optional document Name; defaults to spec.document or the active document.
           - dry_run: when true the spec is compiled and returned without touching FreeCAD.
         Preconditions: every parts[].source already exists (model_create first); bridge reachable.
-        Pipeline: JSON Schema validation, bridge geometry port inspection, deterministic
-        placement solve, then assembly container + placement execution in FreeCAD.
+        Pipeline: JSON Schema validation, bridge geometry port inspection, compiler backend
+        validation, then assembly container + placement or native joint execution.
         Returns: the standard MCP envelope with data {assembly, document, parts, joints,
-        backend, placements, solver{status,backend,iterations}}; objects_created lists the
-        assembly container and objects_modified lists moved/grouped parts.
+        backend, placements, solver{status,backend,iterations}}; native results add
+        `native{grounded,moved,solver_code}`; objects_created lists the assembly container,
+        GroundedJoint and joint objects; objects_modified lists moved/grouped parts.
         Typical failures: ASSEMBLY_SCHEMA_INVALID, ASSEMBLY_SELECTOR_UNKNOWN_PORT,
+        ASSEMBLY_NATIVE_UNSUPPORTED_MATE, ASSEMBLY_NATIVE_GROUND_REQUIRED,
         ASSEMBLY_GEOMETRY_UNAVAILABLE, NOT_FOUND (part source), CONNECTION_FAILED.
         """
         plan, _geometry, _warnings = _prepare(spec, bridge, document, dry_run=dry_run)
@@ -209,7 +215,7 @@ def register(mcp, bridge) -> None:
         joint: int | str | None = None,
         document: str | None = None,
     ) -> dict:
-        """Add one compiled mate record to an existing placement assembly.
+        """Add one compiled mate record to an existing placement or native assembly.
 
         Input:
           - spec: the full AssemblySpec (schema://assembly) for the assembly, including
@@ -218,14 +224,14 @@ def register(mcp, bridge) -> None:
           - joint: mate id or zero-based index to add; defaults to the last compiled mate.
           - document: optional document Name; defaults to spec.document or the active document.
         Preconditions: assembly_create has created the container (or pass all parts[]);
-        every part source still exists.
+        every part source still exists. Native requires a native-created assembly.
         Pipeline: recompile the spec with fresh port geometry, select one joint, then
-        record it and re-apply the compiled placements. No native JointGroup constraint
-        is created in Phase 3B.
+        record it and either re-apply placements (placement) or create a Fixed joint and
+        run AssemblyObject.solve (native).
         Returns: the standard MCP envelope with data {assembly, joint, parts, backend,
-        placements, solver{status,backend,iterations}}.
+        placements, solver{status,backend,iterations}}; native adds native{moved,solver_code}.
         Typical failures: ASSEMBLY_SCHEMA_INVALID, NOT_FOUND (assembly/part), CONFLICT,
-        UNSUPPORTED (native backend), CONNECTION_FAILED.
+        ASSEMBLY_NATIVE_UNSUPPORTED_MATE, CONNECTION_FAILED.
         """
         plan, _geometry, _warnings = _prepare(spec, bridge, document)
         payload = plan.payload(document)
@@ -249,18 +255,20 @@ def register(mcp, bridge) -> None:
 
     @mcp.tool()
     def assembly_solve(assembly: str, document: str | None = None, store_prev: bool = False) -> dict:
-        """Re-apply and verify a placement assembly's stored solution.
+        """Re-apply/verify a placement solution or run the native Assembly solver.
 
         Input:
           - assembly: assembly container Name returned by assembly_list/assembly_create.
           - document: optional document Name; defaults to the active document.
-          - store_prev: include the placements read before re-applying the solution.
-        Preconditions: assembly_create/assembly_add_joint has stored a placement solution.
+          - store_prev: include the placements read before solving/re-applying.
+        Preconditions: assembly_create/assembly_add_joint has stored parts/joints.
         Returns: the standard MCP envelope with data {assembly, backend, placements,
         solver{status,backend,iterations}}; previous placements when store_prev is true.
+        Placement re-applies stored placements; native calls AssemblyObject.solve and
+        reports native{solver_code}.
         Typical failures: NOT_FOUND (assembly), CONFLICT (no stored solution),
-        PLACEMENT_MISMATCH warnings (a part was moved outside the bridge), CONNECTION_FAILED.
-        This is the placement backend only; no native solver is invoked.
+        PLACEMENT_MISMATCH warnings (placement part moved outside the bridge),
+        OPERATION_FAILED (native solver nonzero), CONNECTION_FAILED.
         """
         return _bridge_call(
             bridge,

@@ -1,6 +1,7 @@
 # AssemblySpec — 声明式装配 Schema
 
-> 状态：Phase 3A 发布 placement-first Schema、编译器与单元测试；`backend=native`（原生 Joint）保留但当前不支持。
+> 状态：Phase 3.5。`backend=placement`（默认/auto）与 `backend=native`（fixed / plane_coincident，
+> offset=0，至少一个 grounded part）均已实现；axial/distance 原生仍不支持。
 > MCP Resource：`schema://assembly`
 
 ## 1. 目标
@@ -122,10 +123,19 @@ LLM 不输出 placement 矩阵，只声明“哪个零件与哪个零件以什�
 | Spec `backend` | 行为 |
 |---|---|
 | `placement`（默认） | 跳过原生，纯确定性 placement 数学 |
-| `auto` | 原生前检查在当前实现中不可能通过，故等价于 `placement`，并附 `ASSEMBLY_BACKEND_PLACEMENT` 警告 |
-| `native` | 保留未实现：编译期 `ASSEMBLY_BACKEND_UNSUPPORTED`（`retryable: false`），**不**静默回退 |
+| `auto` | 当前等价于 `placement`，并附 `ASSEMBLY_BACKEND_PLACEMENT` 警告 |
+| `native` | 创建 `GroundedJoint` + `Fixed` 原生 joint；要求 `fixed`/`plane_coincident`、`offset=0`、`reverse=false`、至少一个 grounded part，并且 geometry 为两边返回 face subelement。调用 `setJointConnectors` + `AssemblyObject.solve()`；失败不静默回退 |
 
-原生 Joint 的创建配方见 `PHASE_3_PLAN.md` §5；handler 属于 Phase 3B，不在本 Schema 内。
+原生 Joint 的创建配方见 `PHASE_3_PLAN.md` §5；Phase 3.5 的 movement assertion 与验收见
+`docs/PHASE_3_5_REPORT.md`。
+
+native 编译期错误：
+
+| code | 触发 |
+|---|---|
+| `ASSEMBLY_NATIVE_GROUND_REQUIRED` | 没有 `grounded:true` 的零件 |
+| `ASSEMBLY_NATIVE_UNSUPPORTED_MATE` | axial/distance、offset≠0 或 reverse=true |
+| `ASSEMBLY_NATIVE_GEOMETRY_REQUIRED` | 端口没有解析到 `FaceN` subelement |
 
 ## 6. 返回结构
 

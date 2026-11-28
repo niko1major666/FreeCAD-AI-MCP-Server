@@ -280,8 +280,10 @@ Body 上的 `MCPFeatureSpec` 字符串属性保存原始 FeatureSpec，供 `mode
 
 ### 4.9 `assembly.create`
 
-参数：`payload`（Phase 3A 编译产物：`name`、`backend`、`parts`、`joints`、`placements`、`warnings`）。
-只实现 `backend="placement"`；`native` 返回 `UNSUPPORTED`，不静默回退。
+参数：`payload`（编译产物：`name`、`backend`、`parts`、`joints`、`placements`、`warnings`）。
+`backend="placement"` 应用确定性 placement；`backend="native"` 创建 GroundedJoint + Fixed joint
+（要求 fixed/plane_coincident、offset=0、reverse=false、至少一个 grounded part、两边有 face subelement），
+调用 `setJointConnectors` + `AssemblyObject.solve()`；native 失败返回错误，不静默回退。
 
 响应：
 
@@ -307,24 +309,37 @@ Body 上的 `MCPFeatureSpec` 字符串属性保存原始 FeatureSpec，供 `mode
 }
 ```
 
-`parts[].source` 必须是已存在的文档对象 Name/Label；bridge 只执行编译后的 placement，
-不做选择器解析，也不创建原生 JointGroup 约束。
+`parts[].source` 必须是已存在的文档对象 Name/Label；bridge 只执行编译后的 placement 或编译后的
+native joint 记录，不做选择器解析。native 响应额外包含：
+
+```json
+{
+  "native": {
+    "grounded": ["plate"],
+    "moved": {"riser": {"before": {"position": [0, 0, 0]}, "after": {"position": [0, 0, 10]}}},
+    "solver_code": 0
+  },
+  "objects_created": ["bracket_rig", "Ground_plate", "seat"]
+}
+```
 
 ### 4.10 `assembly.add_joint`
 
 参数：`{assembly, joint, parts?, placements?, backend?, warnings?, document?}`。
-`joint` 是编译后的 mate 记录（`a`/`b` 为语义端口）；`parts`/`placements` 用于同步新增零件
-并重新应用全局 placement。
+`joint` 是编译后的 mate 记录（`a`/`b` 为语义端口）；`parts`/`placements` 用于同步新增零件。
+placement backend 重新应用全局 placement；native backend 用原始 `subelement` 创建 Fixed joint 并运行
+`AssemblyObject.solve()`。
 
 响应：`{ok, assembly, joint, parts, backend, placements, solver, warnings,
-objects_created, objects_modified}`。同名 joint 替换旧记录；不创建原生 Joint。
+objects_created, objects_modified}`。同名 joint 替换 metadata；native 响应附 `native` 数据。
 
 ### 4.11 `assembly.solve`
 
-参数：`{assembly, document?, store_prev?}`。重新应用已存的 placement 解、`recompute()` 并校验。
+参数：`{assembly, document?, store_prev?}`。placement 重新应用已存 placement 解、`recompute()` 并校验；
+native 调用 `AssemblyObject.solve()`，不重放 placement。
 响应：`{ok, assembly, backend, placements, solver, warnings, objects_created,
-objects_modified}`；`store_prev=true` 时附 `previous`（重应用前的 placements）。
-`PLACEMENT_MISMATCH:<ref>` 表示零件在 bridge 之外被移动，`solver.status` 变为 `partial`。
+objects_modified}`；`store_prev=true` 时附 `previous`。native 附 `native{solver_code}`。
+`PLACEMENT_MISMATCH:<ref>` 表示 placement 零件在 bridge 之外被移动，`solver.status` 变为 `partial`。
 
 ### 4.12 `assembly.inspect`
 

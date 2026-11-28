@@ -1,10 +1,15 @@
 # Phase 3 Report — placement-first 声明式装配
 
+> **Phase 3.5 更新（后续）**：`backend=native` 已启用 fixed/plane_coincident（offset=0），
+> 使用完整 selection-path + `setJointConnectors` 真实移动零件；本文保留 Phase 3 placement-first 的
+> 历史验收记录，native 详见 `docs/PHASE_3_5_REPORT.md`。
+
 ## 1. 结论
 
 Phase 3 完成（placement-first）：LLM 给出 `AssemblySpec`，MCP 编译器完成 Schema 校验、语义端口解析、
 bridge 几何回填与确定性 placement 求解；bridge 用 `Assembly::AssemblyObject` 组织既有零件并应用显式
-placement。原生 Assembly joint 仍延期到 Phase 3.5，`backend="native"` 在编译期明确拒绝。
+placement。原生 Assembly joint 在 Phase 3.5 启用（fixed/plane offset=0）；`backend="native"` 不再是
+编译期拒绝路径。
 
 - 单元测试：`python -m pytest` → **153 passed**
 - Phase 2 回归：`scripts/acceptance_phase2.py` → `PHASE_2_ACCEPTANCE_OK`
@@ -81,13 +86,13 @@ cd D:\cline桌面端\FreeCAD-AI-MCP-Server
 | plane_coincident offset=5 | riser placement `[0, 0, 15]`，bbox z `[15, 45]` |
 | assembly_list | `parts=["plate","riser"]`、`joints=["seat"]`、`backend="placement"` |
 | 非法端口 `plate:sideways_face` | `ASSEMBLY_SELECTOR_UNKNOWN_PORT`，`retryable=false`，列出可用选择器 |
-| `backend="native"` | `ASSEMBLY_BACKEND_UNSUPPORTED`，`retryable=false` |
+| `backend="native"` | Phase 3.5 启用：fixed/plane_coincident offset=0 + grounded + face subelement；详见 3.5 报告 |
 | 公开结果 | `assembly_create`/`inspect` data 中无 `FaceN` |
 
 ## 5. 已知限制
 
-- **原生 joint 未启用**：probe 显示 `solve()` 返回 0 但零件不移动；3.5 仅在
-  `selection-path refs` / `setJointConnectors` / 顶点限定子元素通过“移动断言”后才可启用。
+- **原生 joint 已在 Phase 3.5 启用**（fixed / plane_coincident，offset=0）；axial/distance 原生未实现。
+  `auto` 仍解析为 placement；需要显式 `backend="native"`。
 - `assembly.solve` 是 placement 重放 + 校验，不重新解析拓扑；拓扑变化后应重新调用
   `assembly_create`/`assembly_add_joint`（携带 `AssemblySpec`）。
 - `mount_face` / `pin_axis` 是启发式命名特征匹配，尚未纳入真实 FreeCAD 验收。
@@ -98,5 +103,5 @@ cd D:\cline桌面端\FreeCAD-AI-MCP-Server
 ## 6. 下一步
 
 1. **Phase 4（推荐）**：`DrawingSpec` + TechDraw + ISO 比例 + PDF，把“建模 → 装配 → 出图”闭环。
-2. **Phase 3.5（可选）**：原生 joint spike，先做 movement assertion，再决定是否启用 `backend=native`。
+2. **Phase 3.5（已完成）**：原生 fixed/plane joint 已启用；后续可扩展 axial/distance。
 3. Phase 5：打包、示例、一条命令启动与自然语言 demo prompts。
