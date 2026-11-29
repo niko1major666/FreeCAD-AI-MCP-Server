@@ -10,6 +10,15 @@
 > 上图是实际验收输出的终端演示（`docs/FINAL_AUDIT.md`）；完整命令见 §4。GIF 可用
 > `.\.venv\Scripts\python.exe scripts\dev\make_quickstart_gif.py` 重新生成。
 
+### 真实 FreeCAD GUI 录屏
+
+![真实 FreeCAD GUI：MCP 建板、视图切换、增量修改](https://raw.githubusercontent.com/niko1major666/FreeCAD-AI-MCP-Server/main/docs/assets/quickstart-gui.gif)
+
+> 这段是**真实 FreeCAD 1.0 窗口截帧**（非合成画面）：MCP 在 FreeCAD 进程内建板，
+> 录制中实际切换俯视/前视、滚动鼠标滚轮，并通过 `model_modify` 把板厚改为 20 mm、
+> 孔径改为 Ø12。仅做了裁剪、字幕和 GIF 量化；生成命令见 §4.7。
+
+
 ## 1. 架构
 
 ```text
@@ -173,6 +182,27 @@ python -m venv .venv
 生成 `dist\freecad_ai_mcp-0.2.0-py3-none-any.whl` 与 `.tar.gz`，并在干净 venv 安装 wheel、
 验证打包的 `resources_data`。CI 在 Python 3.11/3.12/3.13 上跑测试，并有独立 build job。
 详见 `docs/RELEASING.md`。
+
+### 4.7 重新生成真实 GUI 录屏
+
+真实 GUI GIF 使用 **FreeCAD 窗口实时截帧**，不是合成动画。要求交互式 Windows 桌面、FreeCAD
+1.0 默认安装路径 `D:\freecad\bin\freecad.exe`，以及 2560×1600 桌面；录制时 FreeCAD 需最大化且不要遮挡：
+
+```powershell
+# 终端 1：带 demo.view/demo.frame 的 GUI bridge（仅开发录制用，不进入 MCP 工具面）
+D:\freecad\bin\freecad.exe scripts\dev\gui_demo_bridge.py
+
+# 终端 2：自动建板、切视图、真实鼠标滚轮、model_modify，并生成 GIF
+.\.venv\Scripts\python.exe scripts\dev\record_freecad_gui_demo.py
+```
+
+输出：
+
+- `docs/assets/quickstart-gui.gif`：1200×750、97 帧、约 15.5 s、约 1.3 MB
+- `docs/assets/quickstart-gui.png`：修改完成后的海报帧
+
+脚本只对真实窗口帧做裁剪/缩放、字幕和 GIF 量化；若分辨率不同，调整
+`CAPTURE_BOX`（默认 `(0, 0, 2280, 1425)`）。`pyproject.toml` 的 dev extra 已包含 Pillow。
 
 ## 5. 验收
 

@@ -13,7 +13,8 @@
   `dimension_requests`；多页；PDF/SVG（GUI）与 DXF（headless）。
 - 可用性：MCP Prompts（model_plate/modify_part/assembly_bracket/drawing_part/demo）、
   `docs://error-codes`、`examples://readme`、`examples://specs`、一键安装/启动脚本。
-- 文档：README 快速开始 GIF（`docs/assets/quickstart.gif`）、
+- 文档：README 快速开始 GIF（`docs/assets/quickstart.gif`）、真实 FreeCAD GUI 录屏
+  （`docs/assets/quickstart-gui.gif`，脚本 `scripts/dev/record_freecad_gui_demo.py`）、
   `docs/RELEASE_NOTES_v0.2.0.md`、GitHub Releases 资产。
 - 测试：232 passed；Phase 2/3/3.5/4/6/7/8/9/10 验收脚本。
 

@@ -4,6 +4,13 @@
 
 ![快速开始](https://raw.githubusercontent.com/niko1major666/FreeCAD-AI-MCP-Server/main/docs/assets/quickstart.gif)
 
+### 真实 FreeCAD GUI 录屏
+
+![真实 FreeCAD GUI：MCP 建板、视图切换、增量修改](https://raw.githubusercontent.com/niko1major666/FreeCAD-AI-MCP-Server/main/docs/assets/quickstart-gui.gif)
+
+> 真实 FreeCAD 1.0 窗口截帧（非合成）：建板、俯视/前视、鼠标滚轮缩放、`model_modify`
+> 改为厚度 20 mm / 孔径 Ø12；仅裁剪、字幕与 GIF 量化。生成命令见 README §4.7。
+
 ## 亮点
 
 - **桥接**：headless（`freecadcmd`）与 GUI（`freecad.exe`）bridge，state file + token，写操作主线程队列。
