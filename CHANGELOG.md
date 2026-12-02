@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased — Phase 13/14/15/16/17
+## Unreleased — Phase 13/14/15/16/17/18/19
 
+- **位图剪影导入**：PNG/JPG/TIFF/WEBP + `pixels_per_mm`；OpenCV 轮廓 → Profile；
+  支持孔、多轮廓、阈值/invert/min_area；线稿/OCR 明确不支持。
+- **PDF 裁剪区域**：`clip=[xmin,ymin,xmax,ymax]` mm；只导入完全位于框内的 drawing；
+  `PDF_NO_CLIP_GEOMETRY` / `PDF_CLIP_INVALID`。
 - **PDF/SVG 噪声过滤**：PDF `color`/`min_width`/`max_width`；SVG `layer` 按 path id 过滤；
   结构化返回 `PDF_NO_MATCHING_GEOMETRY` / `SVG_LAYER_NOT_FOUND`。
 - **PDF 矢量图纸导入**：`drawing_analyze` / `drawing_import` 自动识别 `.pdf`；支持 page、
@@ -12,10 +16,9 @@
 - **逐轮廓高度**：`drawing_import(heights=[h1,h2,...])` 为每个选中 profile 指定独立拉伸高度；
   数量不匹配返回 `DXF_HEIGHTS_MISMATCH`。
 - `drawing_analyze` 返回 `profile_count` / `profiles[]`；每个 profile 独立分配孔。
-- 新增 `scripts/acceptance_phase13.py` / `acceptance_phase15.py` / `acceptance_phase16.py`；
-  SVG/PDF 验收分别输出 `PHASE_15_ACCEPTANCE_OK` / `PHASE_16_ACCEPTANCE_OK`。
-- 全量测试：257 passed。
-- 仍限制：单视图、无嵌套岛、无 spline/ellipse/hatch、扫描件/多视图未实现、多 Body 非事务。
+- 新增 `scripts/acceptance_phase13.py` / `phase15.py` / `phase16.py` / `phase19.py`。
+- 全量测试：261 passed。
+- 仍限制：单视图、无嵌套岛、无 spline/ellipse/hatch、线稿/OCR/多视图未实现、多 Body 非事务。
 
 ## 0.3.0 — 2026-12-02
 

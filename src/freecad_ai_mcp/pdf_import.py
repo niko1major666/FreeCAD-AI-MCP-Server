@@ -161,6 +161,7 @@ def analyze_pdf(
     color: str | None = None,
     min_width: float = 0.0,
     max_width: float | None = None,
+    clip: list[float] | None = None,
     include_preview: bool = True,
 ) -> DxfAnalysis:
     source = Path(path).expanduser().resolve()
@@ -174,6 +175,16 @@ def analyze_pdf(
         raise DxfImportError("PDF_SCALE_INVALID", "scale must be in (0, 1000].")
     if int(page) < 1:
         raise DxfImportError("PDF_PAGE_INVALID", "page is 1-based and must be >= 1.")
+    clip_values = None
+    if clip is not None:
+        if len(clip) != 4:
+            raise DxfImportError("PDF_CLIP_INVALID", "clip must be [xmin, ymin, xmax, ymax] in mm.")
+        try:
+            clip_values = tuple(float(value) for value in clip)
+        except (TypeError, ValueError) as exc:
+            raise DxfImportError("PDF_CLIP_INVALID", "clip values must be numbers.") from exc
+        if clip_values[0] >= clip_values[2] or clip_values[1] >= clip_values[3]:
+            raise DxfImportError("PDF_CLIP_INVALID", "clip requires xmin < xmax and ymin < ymax.")
     try:
         import pymupdf
     except ImportError as exc:  # pragma: no cover
@@ -195,6 +206,16 @@ def analyze_pdf(
             )
         pdf_page = doc[page - 1]
         page_height = float(pdf_page.rect.height)
+        factor = _PDF_POINT_TO_MM * float(scale)
+        clip_rect = None
+        if clip_values is not None:
+            xmin, ymin, xmax, ymax = clip_values
+            clip_rect = pymupdf.Rect(
+                xmin / factor,
+                page_height - ymax / factor,
+                xmax / factor,
+                page_height - ymin / factor,
+            )
         drawings = pdf_page.get_drawings()
         if not drawings:
             raise DxfImportError(
@@ -204,6 +225,30 @@ def analyze_pdf(
             )
         color_rgb = _hex_rgb(color) if color else None
         warnings: list[str] = []
+        if clip_rect is not None:
+            contained = []
+            for drawing in drawings:
+                rect = drawing.get("rect")
+                if (
+                    rect is not None
+                    and rect.x0 >= clip_rect.x0 - 1e-6
+                    and rect.y0 >= clip_rect.y0 - 1e-6
+                    and rect.x1 <= clip_rect.x1 + 1e-6
+                    and rect.y1 <= clip_rect.y1 + 1e-6
+                ):
+                    contained.append(drawing)
+            if len(contained) != len(drawings):
+                warnings.append(
+                    f"PDF_CLIP_FILTERED: {len(drawings) - len(contained)} of {len(drawings)} drawing(s) outside clip"
+                )
+            warnings.append(f"PDF_CLIPPED: clip={list(clip_values)} mm")
+            drawings = contained
+            if not drawings:
+                raise DxfImportError(
+                    "PDF_NO_CLIP_GEOMETRY",
+                    "No complete vector drawing lies inside the requested clip.",
+                    hint="Expand clip; only drawings fully contained in the clip are imported.",
+                )
         filtered = [
             drawing
             for drawing in drawings
@@ -218,7 +263,6 @@ def analyze_pdf(
                 details={"drawings": len(drawings), "color": color, "min_width": min_width, "max_width": max_width},
             )
         drawings = filtered
-        factor = _PDF_POINT_TO_MM * float(scale)
         segments: list[Segment] = []
         for drawing in drawings:
             segments.extend(_drawing_segments(drawing, page_height, factor, warnings))

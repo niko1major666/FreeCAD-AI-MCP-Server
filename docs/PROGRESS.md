@@ -3,9 +3,9 @@
 ## 1. Current state
 
 - Phase 1–12 complete; v0.3.0 release artifacts (DXF import).
-- **Phase 13–17 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
+- **Phase 13–19 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
   per-profile extrusion heights; SVG/PDF vector import + filters.
-- Tests: `python -m pytest` → **257 passed**.
+- Tests: `python -m pytest` → **261 passed**.
 - Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`; Phase 13 acceptance: `PHASE_13_ACCEPTANCE_OK`.
 - Wheel/sdist verification: `RELEASE_VERIFY_OK 0.3.0` (release assets unchanged).
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
@@ -161,6 +161,18 @@
 - Acceptance: Phase 16 PDF acceptance still passes; 257 tests.
 - Report: `docs/PHASE_17_REPORT.md`.
 
+### Phase 18 — PDF clip region
+- `clip=[xmin,ymin,xmax,ymax]` mm; only fully-contained drawings.
+- `PDF_NO_CLIP_GEOMETRY` / `PDF_CLIP_INVALID`; warnings PDF_CLIPPED/FILTERED.
+- Test: two-part PDF, clip selects one; 261 tests.
+
+### Phase 19 — raster silhouette
+- PNG/JPG/BMP/TIFF/WEBP + required `pixels_per_mm`.
+- OpenCV `RETR_CCOMP` + approxPolyDP → Segment/Loop/Profile; holes/multi-profile.
+- `threshold`, `invert`, `min_area`; line-art/OCR explicitly unsupported.
+- Acceptance: `scripts/acceptance_phase19.py` → `PHASE_19_ACCEPTANCE_OK`; 10×6×10 mm, ~561.8 mm³.
+- Report: `docs/PHASE_18_REPORT.md` / `docs/PHASE_19_REPORT.md`.
+
 ### Final audit — v0.2.0
 - `scripts/acceptance_all.ps1` → `ALL_ACCEPTANCE_OK` (Phase 1/2/3/3.5/4/6/7/8/9/10)
 - `pytest` 232 passed; wheel/sdist verification `RELEASE_VERIFY_OK 0.2.0`
@@ -181,7 +193,6 @@
 
 ## 5. Next actions
 
-1. v0.3.0 released; Phase 13–17 are on main at 0.4.0.dev0.
-2. Phase 18: PDF crop/multi-page batch, SVG group inheritance, calibration UX.
-3. Image/scan assisted reading with mandatory human confirmation; multi-view research.
-4. Optional v0.4.0 release / PyPI; native axial/distance and dimension chains.
+1. v0.3.0 released; Phase 13–19 are on main at 0.4.0.dev0.
+2. Phase 20: line-art morphology / OCR dimension calibration; PDF multi-page batch.
+3. Multi-view reconstruction research; v0.4.0 release after validation.

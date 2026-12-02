@@ -50,7 +50,23 @@ MCP 工具失败时返回 `isError`，`data` 含 `code`、`message`、`suggestio
 | `ASSEMBLY_NATIVE_GEOMETRY_REQUIRED` | native 端口没有 FaceN | 重新 `assembly_create`（让 geometry 回填）或改 placement |
 | `PLACEMENT_MISMATCH:<ref>` | placement 零件在 bridge 外被移动 | 调用 `assembly_solve` 重放，或重新 `assembly_create` |
 
-## 4. DrawingSpec / 出图
+## 4. 图纸导入
+
+| code | 含义 | 修复 |
+|---|---|---|
+| `DXF_OPEN_PROFILE` | DXF 轮廓未闭合 | 闭合轮廓或增大 tolerance |
+| `DXF_NESTED_ISLANDS` | 孔中孔 | 拆分/简化图纸 |
+| `SVG_NO_CLOSED_PROFILE` | SVG 无闭合轮廓 | 使用闭合 path 或 shape |
+| `SVG_LAYER_NOT_FOUND` | SVG id 不存在 | 使用实际 path id |
+| `PDF_NO_VECTOR_GEOMETRY` | 扫描/无矢量页 | 用矢量 PDF 或图片剪影 |
+| `PDF_NO_MATCHING_GEOMETRY` | 颜色/线宽过滤后为空 | 放宽过滤 |
+| `PDF_NO_CLIP_GEOMETRY` | 裁剪框内无完整图元 | 扩大 clip |
+| `PDF_CLIP_INVALID` | clip 格式错误 | `[xmin,ymin,xmax,ymax]` mm |
+| `IMAGE_PIXELS_PER_MM_INVALID` | 图片缺少比例 | 提供 pixels_per_mm |
+| `IMAGE_NO_CONTOUR` | 无剪影轮廓 | 调 threshold/invert 或用矢量图 |
+| `IMAGE_DEPENDENCY_MISSING` | 未安装 OpenCV | `pip install -e ".[image]"` |
+
+## 5. DrawingSpec / 出图
 
 | code | 含义 | 修复 |
 |---|---|---|
@@ -63,7 +79,7 @@ MCP 工具失败时返回 `isError`，`data` 含 `code`、`message`、`suggestio
 | `DRAWING_HAS_NO_VIEWS` | 页面没有视图 | 检查 `drawing_create` 是否成功 |
 | `CONFLICT` | 输出文件已存在 | `drawing_export(overwrite=true)` 或换路径 |
 
-## 5. 通用原则
+## 6. 通用原则
 
 - 先读 Resource（`schema://feature`、`schema://assembly`、`schema://drawing`），再生成 JSON。
 - 所有公共输入使用语义名称/端口；不要向用户索取裸 Face/Edge。

@@ -8,6 +8,7 @@ from mcp.shared.exceptions import MCPError
 from ..bridge.protocol import INVALID_PARAMS
 from ..compiler.plan import CompileError, compile_spec
 from ..dxf_import import DxfImportError, analyze_dxf, build_feature_specs
+from ..image_import import analyze_image
 from ..pdf_import import analyze_pdf
 from ..svg_import import analyze_svg
 from .common import call
@@ -40,6 +41,10 @@ def _analyze_drawing(
     color: str | None = None,
     min_width: float = 0.0,
     max_width: float | None = None,
+    clip: list[float] | None = None,
+    pixels_per_mm: float | None = None,
+    threshold: int = 200,
+    invert: bool = False,
 ):
     suffix = Path(path).expanduser().suffix.lower()
     if suffix == ".dxf":
@@ -64,6 +69,22 @@ def _analyze_drawing(
             include_preview=include_preview,
             layer=layer,
         )
+    if suffix in {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}:
+        if str(units).strip().lower() not in {"auto", "mm"}:
+            raise DxfImportError(
+                "IMAGE_UNITS_INVALID",
+                "Image import uses mm derived from pixels_per_mm; use units='mm' or 'auto'.",
+            )
+        if layer:
+            raise DxfImportError("IMAGE_LAYER_UNSUPPORTED", "Image layer filtering is not implemented.")
+        return analyze_image(
+            path,
+            pixels_per_mm=pixels_per_mm,
+            threshold=threshold,
+            min_area=min_area,
+            invert=invert,
+            include_preview=include_preview,
+        )
     if suffix == ".pdf":
         if str(units).strip().lower() not in {"auto", "mm"}:
             raise DxfImportError(
@@ -84,11 +105,12 @@ def _analyze_drawing(
             color=color,
             min_width=min_width,
             max_width=max_width,
+            clip=clip,
             include_preview=include_preview,
         )
     raise DxfImportError(
         "VECTOR_FORMAT_UNSUPPORTED",
-        f"Unsupported drawing extension {suffix or '<none>'}; expected .dxf or .svg.",
+        f"Unsupported drawing extension {suffix or '<none>'}; expected .dxf, .svg, .pdf or an image.",
     )
 
 
@@ -105,26 +127,33 @@ def register(mcp, bridge) -> None:
         color: str | None = None,
         min_width: float = 0.0,
         max_width: float | None = None,
+        clip: list[float] | None = None,
+        pixels_per_mm: float | None = None,
+        threshold: int = 200,
+        invert: bool = False,
         include_preview: bool = True,
     ) -> dict:
-        """Analyze a DXF, SVG or vector PDF drawing without modifying FreeCAD.
+        """Analyze a DXF, SVG, vector PDF or raster silhouette without modifying FreeCAD.
 
         Input:
-          - path: absolute path to a .dxf, .svg or .pdf file.
-          - units: auto (header), mm, cm, m, in, inch or ft; SVG/PDF require auto/mm.
+          - path: absolute path to .dxf/.svg/.pdf/.png/.jpg/.bmp/.tif/.webp.
+          - units: auto (header), mm, cm, m, in, inch or ft; SVG/PDF/image require auto/mm.
           - scale: additional scale factor; 1.0 preserves drawing units.
-          - layer: optional exact DXF layer name to isolate one part.
+          - layer: optional DXF layer, or SVG path id to isolate one part.
           - tolerance: endpoint chaining tolerance in mm.
-          - page: 1-based PDF page (ignored for DXF/SVG).
-          - min_area: ignore closed PDF/SVG loops below this mm^2 area.
+          - page: 1-based PDF page (ignored for DXF/SVG/image).
+          - min_area: ignore closed PDF/SVG/image loops below this mm^2 area.
           - color: optional PDF stroke/fill color as 6-digit hex, e.g. '000000'.
           - min_width/max_width: optional PDF drawing line-width filter.
+          - clip: optional PDF clip [xmin,ymin,xmax,ymax] in final mm.
+          - pixels_per_mm: required image calibration (image px per mm).
+          - threshold/invert: image silhouette threshold (0..255) / invert polarity.
           - include_preview: include a small SVG preview of the outer profiles/holes.
-        Preconditions: file exists; ezdxf for DXF, svgelements for SVG, pymupdf for PDF.
+        Preconditions: file exists; ezdxf/svgelements/pymupdf/opencv as appropriate.
         Returns: the standard MCP envelope with data {profile_count, profiles, units, bbox,
         layers, warnings, preview_svg?}. No document is created.
-        Typical failures: DXF_NOT_FOUND, DXF_PARSE_FAILED, DXF_OPEN_PROFILE,
-        DXF_NESTED_ISLANDS, SVG_NO_CLOSED_PROFILE, PDF_NO_VECTOR_GEOMETRY.
+        Typical failures: DXF_OPEN_PROFILE, SVG_NO_CLOSED_PROFILE, PDF_NO_VECTOR_GEOMETRY,
+        IMAGE_NO_CONTOUR.
         """
         try:
             analysis = _analyze_drawing(
@@ -138,6 +167,10 @@ def register(mcp, bridge) -> None:
                 color=color,
                 min_width=min_width,
                 max_width=max_width,
+                clip=clip,
+                pixels_per_mm=pixels_per_mm,
+                threshold=threshold,
+                invert=invert,
                 include_preview=include_preview,
             )
         except DxfImportError as exc:
@@ -165,25 +198,32 @@ def register(mcp, bridge) -> None:
         color: str | None = None,
         min_width: float = 0.0,
         max_width: float | None = None,
+        clip: list[float] | None = None,
+        pixels_per_mm: float | None = None,
+        threshold: int = 200,
+        invert: bool = False,
         name: str | None = None,
         profiles: str = "all",
         heights: list[float] | None = None,
         document: str | None = None,
         dry_run: bool = False,
     ) -> dict:
-        """Import closed DXF/SVG/PDF profiles and extrude them as PartDesign Bodies.
+        """Import closed DXF/SVG/PDF/raster profiles and extrude them as PartDesign Bodies.
 
         Input:
-          - path: absolute path to a .dxf, .svg or .pdf file.
+          - path: absolute path to .dxf/.svg/.pdf/.png/.jpg/.bmp/.tif/.webp.
           - height: default extrusion height in mm (>0).
-          - units: auto (header), mm, cm, m, in, inch or ft; SVG/PDF require auto/mm.
+          - units: auto (header), mm, cm, m, in, inch or ft; SVG/PDF/image require auto/mm.
           - scale: additional scale factor.
-          - layer: optional DXF layer to isolate one part.
+          - layer: optional DXF layer or SVG path id.
           - tolerance: endpoint chaining tolerance in mm.
-          - page: 1-based PDF page (ignored for DXF/SVG).
-          - min_area: ignore closed PDF/SVG loops below this mm^2 area.
+          - page: 1-based PDF page (ignored for DXF/SVG/image).
+          - min_area: ignore closed PDF/SVG/image loops below this mm^2 area.
           - color: optional PDF stroke/fill color as 6-digit hex.
           - min_width/max_width: optional PDF drawing line-width filter.
+          - clip: optional PDF clip [xmin,ymin,xmax,ymax] in final mm.
+          - pixels_per_mm: required image calibration (image px per mm).
+          - threshold/invert: image silhouette threshold / invert polarity.
           - name: optional ASCII-safe Body/output name; defaults to the file stem.
           - profiles: 'all' imports every independent outer profile; 'first' keeps one.
           - heights: optional per-profile extrusion heights, aligned with selected profiles.
@@ -208,6 +248,10 @@ def register(mcp, bridge) -> None:
                 color=color,
                 min_width=min_width,
                 max_width=max_width,
+                clip=clip,
+                pixels_per_mm=pixels_per_mm,
+                threshold=threshold,
+                invert=invert,
                 include_preview=False,
             )
             specs = build_feature_specs(

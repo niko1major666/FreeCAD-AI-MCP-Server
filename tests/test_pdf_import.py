@@ -78,6 +78,26 @@ def test_pdf_color_filter(tmp_path):
     assert exc.value.code == "PDF_NO_MATCHING_GEOMETRY"
 
 
+def test_pdf_clip_selects_one_part(tmp_path):
+    import pymupdf
+
+    path = tmp_path / "two_parts.pdf"
+    mm = 72.0 / 25.4
+    doc = pymupdf.open()
+    page = doc.new_page(width=100 * mm, height=60 * mm)
+    page.draw_rect(pymupdf.Rect(0, 0, 40 * mm, 30 * mm), color=(0, 0, 0), width=1)
+    page.draw_rect(pymupdf.Rect(60 * mm, 10 * mm, 90 * mm, 40 * mm), color=(0, 0, 0), width=1)
+    doc.save(path)
+    doc.close()
+
+    clipped = analyze_pdf(path, clip=[0, 0, 50, 60])
+    assert len(clipped.profiles) == 1
+    assert abs(clipped.bbox[1] - clipped.bbox[0] - 40) < 0.01
+    with pytest.raises(DxfImportError) as exc:
+        analyze_pdf(path, clip=[95, 50, 99, 59])
+    assert exc.value.code == "PDF_NO_CLIP_GEOMETRY"
+
+
 class FakeBridge:
     def __init__(self):
         self.calls = []
