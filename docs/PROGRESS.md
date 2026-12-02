@@ -3,9 +3,9 @@
 ## 1. Current state
 
 - Phase 1–12 complete; v0.3.0 release artifacts (DXF import).
-- **Phase 13–20 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
+- **Phase 13–21 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
   per-profile extrusion heights; SVG/PDF vector import + filters.
-- Tests: `python -m pytest` → **262 passed**.
+- Tests: `python -m pytest` → **263 passed**.
 - Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`; Phase 13 acceptance: `PHASE_13_ACCEPTANCE_OK`.
 - Wheel/sdist verification: `RELEASE_VERIFY_OK 0.3.0` (release assets unchanged).
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
@@ -181,6 +181,13 @@
 - Acceptance: `scripts/acceptance_phase20.py` → `PHASE_20_ACCEPTANCE_OK`.
 - Report: `docs/PHASE_20_REPORT.md`; 262 tests.
 
+### Phase 21 — broken line-art repair
+- `gap_close` (0..50 px) morphology closing in image line mode; default 1.
+- Repairs 12 px gap in 2 px stroke frame while keeping circular hole.
+- Warning/error: `IMAGE_GAP_CLOSE_INVALID`; larger values may fill small holes.
+- Acceptance: `scripts/acceptance_phase21.py` → `PHASE_21_ACCEPTANCE_OK`; 263 tests.
+- Report: `docs/PHASE_21_REPORT.md`.
+
 ### Final audit — v0.2.0
 - `scripts/acceptance_all.ps1` → `ALL_ACCEPTANCE_OK` (Phase 1/2/3/3.5/4/6/7/8/9/10)
 - `pytest` 232 passed; wheel/sdist verification `RELEASE_VERIFY_OK 0.2.0`
@@ -201,6 +208,6 @@
 
 ## 5. Next actions
 
-1. v0.3.0 released; Phase 13–20 are on main at 0.4.0.dev0.
-2. Phase 21: OCR dimension calibration, broken-line repair, PDF multi-page batch.
+1. v0.3.0 released; Phase 13–21 are on main at 0.4.0.dev0.
+2. Phase 22: OCR dimension calibration, adaptive gap close / hole protection, PDF multi-page.
 3. Multi-view reconstruction research; v0.4.0 release after validation.

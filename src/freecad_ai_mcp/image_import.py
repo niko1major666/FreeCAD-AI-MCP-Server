@@ -45,6 +45,7 @@ def analyze_image(
     min_area: float = 1.0,
     invert: bool = False,
     mode: str = "silhouette",
+    gap_close: int = 1,
     include_preview: bool = True,
 ) -> DxfAnalysis:
     source = Path(path).expanduser().resolve()
@@ -74,6 +75,8 @@ def analyze_image(
             "mode must be 'silhouette' or 'line'.",
             hint="Use line for white-background black-line drawings; silhouette for filled shapes.",
         )
+    if not (0 <= int(gap_close) <= 50):
+        raise DxfImportError("IMAGE_GAP_CLOSE_INVALID", "gap_close must be in 0..50 pixels.")
     try:
         import cv2
         import numpy as np
@@ -96,11 +99,11 @@ def analyze_image(
     else:
         mask = ((gray < int(threshold)).astype(np.uint8) * 255)
     if mode == "line":
-        # Close small gaps in scanned strokes, then take the outer boundary of
-        # each connected ink component. Nested strokes become holes via profile
-        # classification; text/dimension fragments are removed by min_area.
-        kernel = np.ones((3, 3), np.uint8)
-        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=1)
+        # Close small gaps in scanned strokes before extracting outer boundaries.
+        if int(gap_close) > 0:
+            size = 2 * int(gap_close) + 1
+            kernel = np.ones((size, size), np.uint8)
+            mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=1)
         contours, hierarchy = cv2.findContours(mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
         # In line art, the outer boundary of every ink stroke is at an even
         # nesting depth; odd depths are the inner edge of the same stroke.
@@ -117,7 +120,9 @@ def analyze_image(
         else:
             depths = [0] * len(contours)
         contours = [contour for index, contour in enumerate(contours) if depths[index] % 2 == 0]
-        warnings: list[str] = ["IMAGE_LINE_MODE: line-art contours, no OCR/dimension recognition."]
+        warnings: list[str] = [
+            f"IMAGE_LINE_MODE: line-art contours, gap_close={gap_close}px, no OCR/dimension recognition."
+        ]
     else:
         contours, _ = cv2.findContours(mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
         warnings = ["IMAGE_SILHOUETTE_MODE: line-art/OCR is not supported in this phase."]

@@ -3,7 +3,7 @@
 [![CI](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml/badge.svg)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/niko1major666/FreeCAD-AI-MCP-Server)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/releases)
 
-> **Phase 13–20：DXF 多轮廓 / SVG / PDF / 裁剪 / 位图剪影 / 线稿（开发中，`0.4.0.dev0`）**；Phase 12 单视图 DXF 已随 v0.3.0 发布。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
+> **Phase 13–21：DXF 多轮廓 / SVG / PDF / 裁剪 / 位图剪影 / 线稿修复（开发中，`0.4.0.dev0`）**；Phase 12 单视图 DXF 已随 v0.3.0 发布。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
 
 ![快速开始：安装 → 启动 bridge → 建模 → 修改 → 装配 → 出图](https://raw.githubusercontent.com/niko1major666/FreeCAD-AI-MCP-Server/main/docs/assets/quickstart.gif)
 
@@ -206,7 +206,7 @@ D:\freecad\bin\freecad.exe scripts\dev\gui_demo_bridge.py
 脚本只对真实窗口帧做裁剪/缩放、字幕和 GIF 量化；若分辨率不同，调整
 `CAPTURE_BOX`（默认 `(0, 0, 2280, 1425)`）。`pyproject.toml` 的 dev extra 已包含 Pillow。
 
-### 4.8 DXF / SVG / PDF / 位图·线稿图纸导入（Phase 12–20）
+### 4.8 DXF / SVG / PDF / 位图·线稿图纸导入（Phase 12–21）
 
 安装可选依赖：
 
@@ -225,7 +225,7 @@ drawing_analyze(path="D:\\...\\examples\\dxf\\plate_with_holes.dxf")
 drawing_analyze(path="D:\\...\\examples\\svg\\plate_with_hole.svg")
 drawing_analyze(path="D:\\...\\drawing.pdf", page=1, color="000000", min_width=0.5)
 drawing_analyze(path="D:\\...\\scan.png", pixels_per_mm=10, threshold=200)
-drawing_analyze(path="D:\\...\\line.png", pixels_per_mm=10, mode="line")
+drawing_analyze(path="D:\\...\\line.png", pixels_per_mm=10, mode="line", gap_close=6)
 ```
 
 干跑并检查生成的 FeatureSpec：
@@ -249,7 +249,8 @@ drawing_import(path="D:\\...\\examples\\dxf\\plate_with_holes.dxf", height=10)
 `profiles="all"` 会为每个独立外轮廓创建一个 Body（`_01`、`_02` 后缀）；`profiles="first"`
 只取第一个。`heights=[...]` 可为每个 profile 指定独立厚度；不传时使用统一 `height`。
 当前支持 DXF、SVG、矢量 PDF、位图剪影/线稿单视图、多个独立外轮廓；SVG/PDF Bezier 会折线化；
-位图必须提供 `pixels_per_mm`；`mode="line"` 处理白底黑线，但仍不识别尺寸/OCR。
+位图必须提供 `pixels_per_mm`；`mode="line"` 处理白底黑线，`gap_close` 修复断线（过大可能填孔），
+但仍不识别尺寸/OCR。
 
 PDF 可用 `color`（6 位 hex）、`min_width`/`max_width` 过滤图框/尺寸线；
 `clip=[xmin,ymin,xmax,ymax]`（mm）只导入框内完整 drawing；SVG 可用 `layer`
@@ -427,6 +428,16 @@ Phase 20（位图线稿）：
 输出 `PHASE_20_ACCEPTANCE_OK`。仍不含 OCR/尺寸识别；详见 `docs/PHASE_20_REPORT.md`。
 
 
+Phase 21（线稿断线修复）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase21.py
+```
+
+12 px 缺口白底线稿，`mode="line", gap_close=6` 恢复外框 + 孔，输出
+`PHASE_21_ACCEPTANCE_OK`。过大 `gap_close` 会填孔；详见 `docs/PHASE_21_REPORT.md`。
+
+
 Release（wheel/sdist）：
 
 ```powershell
@@ -482,6 +493,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 18 | PDF 裁剪区域 | 已完成 |
 | 19 | 位图剪影导入 | 已完成（非线稿/OCR） |
 | 20 | 位图线稿模式 | 已完成（无 OCR/尺寸识别） |
+| 21 | 线稿断线修复 | 已完成（`gap_close`） |
 | Final | 最终全链路审计（acceptance + wheel） | 已完成 |
 
 ## 8. 本机探测结论

@@ -50,6 +50,23 @@ def test_image_line_mode_with_stroke_hole(tmp_path):
     compile_spec(build_feature_spec(analysis, height=10))
 
 
+def test_image_line_mode_gap_close_repairs_broken_frame(tmp_path):
+    path = tmp_path / "broken.png"
+    image = Image.new("L", (120, 80), 255)
+    draw = ImageDraw.Draw(image)
+    draw.line([(10, 10), (45, 10)], fill=0, width=2)
+    draw.line([(57, 10), (110, 10)], fill=0, width=2)
+    draw.line([(110, 10), (110, 70)], fill=0, width=2)
+    draw.line([(110, 70), (10, 70)], fill=0, width=2)
+    draw.line([(10, 70), (10, 10)], fill=0, width=2)
+    draw.ellipse((40, 25, 60, 45), outline=0, width=2)
+    image.save(path)
+    analysis = analyze_image(path, pixels_per_mm=10, mode="line", gap_close=6)
+    assert len(analysis.profiles) == 1
+    assert len(analysis.holes) == 1
+    assert abs(analysis.bbox[1] - analysis.bbox[0] - 10) < 0.3
+
+
 def test_image_scale_is_required_and_blank_is_actionable(tmp_path):
     path = make_png(tmp_path / "plate.png")
     with pytest.raises(DxfImportError) as exc:

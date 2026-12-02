@@ -64,6 +64,7 @@ MCP 工具失败时返回 `isError`，`data` 含 `code`、`message`、`suggestio
 | `PDF_CLIP_INVALID` | clip 格式错误 | `[xmin,ymin,xmax,ymax]` mm |
 | `IMAGE_PIXELS_PER_MM_INVALID` | 图片缺少比例 | 提供 pixels_per_mm |
 | `IMAGE_MODE_INVALID` | mode 不是 silhouette/line | 使用 `mode="line"` 或 `"silhouette"` |
+| `IMAGE_GAP_CLOSE_INVALID` | gap_close 超出 0..50 | 使用 2–6，逐步增大 |
 | `IMAGE_NO_CONTOUR` | 无剪影轮廓 | 调 threshold/invert 或用矢量图 |
 | `IMAGE_DEPENDENCY_MISSING` | 未安装 OpenCV | `pip install -e ".[image]"` |
 

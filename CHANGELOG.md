@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased — Phase 13/14/15/16/17/18/19/20
+## Unreleased — Phase 13/14/15/16/17/18/19/20/21
 
+- **线稿断线修复**：位图 `mode="line"` 新增 `gap_close`（像素半径，默认 1）；闭运算修复
+  不连续外框；过大可能填孔，建议先 `dry_run`。
 - **位图线稿模式**：`mode="line"` 提取白底黑线的外轮廓/孔（奇偶 nesting），
   `mode="silhouette"` 保留实心剪影；仍不做 OCR/尺寸识别。
 - **位图剪影导入**：PNG/JPG/TIFF/WEBP + `pixels_per_mm`；OpenCV 轮廓 → Profile；
@@ -19,7 +21,7 @@
   数量不匹配返回 `DXF_HEIGHTS_MISMATCH`。
 - `drawing_analyze` 返回 `profile_count` / `profiles[]`；每个 profile 独立分配孔。
 - 新增 `scripts/acceptance_phase13.py` / `phase15.py` / `phase16.py` / `phase19.py` / `phase20.py`。
-- 全量测试：262 passed。
+- 全量测试：263 passed。
 - 仍限制：单视图、无嵌套岛、无 spline/ellipse/hatch、线稿/OCR/多视图未实现、多 Body 非事务。
 
 ## 0.3.0 — 2026-12-02
