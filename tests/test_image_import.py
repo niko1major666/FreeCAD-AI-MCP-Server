@@ -35,6 +35,21 @@ def test_image_silhouette_with_hole(tmp_path):
     compile_spec(spec)
 
 
+def test_image_line_mode_with_stroke_hole(tmp_path):
+    path = tmp_path / "line.png"
+    image = Image.new("L", (120, 80), 255)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((10, 10, 110, 70), outline=0, width=2)
+    draw.ellipse((40, 25, 60, 45), outline=0, width=2)
+    image.save(path)
+    analysis = analyze_image(path, pixels_per_mm=10, mode="line")
+    assert len(analysis.profiles) == 1
+    assert len(analysis.holes) == 1
+    assert abs(analysis.bbox[1] - analysis.bbox[0] - 10) < 0.1
+    assert abs(analysis.bbox[3] - analysis.bbox[2] - 6) < 0.1
+    compile_spec(build_feature_spec(analysis, height=10))
+
+
 def test_image_scale_is_required_and_blank_is_actionable(tmp_path):
     path = make_png(tmp_path / "plate.png")
     with pytest.raises(DxfImportError) as exc:

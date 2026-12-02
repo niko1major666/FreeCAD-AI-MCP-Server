@@ -1,9 +1,9 @@
-"""Raster image silhouette import (Phase 19).
+"""Raster image import (Phase 19/20).
 
-Deterministic bitmap -> closed contour import for solid silhouettes / scanned
-black-and-white parts. This is intentionally NOT line-art OCR: thin drawing
-lines are likely to be filtered as small contours. Use DXF/SVG/PDF for
-engineering line drawings until the vision/OCR phase.
+Deterministic bitmap -> closed contour import for solid silhouettes and
+white-background line art. Line mode extracts outer stroke boundaries; it does
+NOT perform OCR or dimension recognition. Use DXF/SVG/PDF for engineering
+drawings until the vision/OCR phase.
 """
 from __future__ import annotations
 
@@ -44,6 +44,7 @@ def analyze_image(
     threshold: int = 200,
     min_area: float = 1.0,
     invert: bool = False,
+    mode: str = "silhouette",
     include_preview: bool = True,
 ) -> DxfAnalysis:
     source = Path(path).expanduser().resolve()
@@ -66,6 +67,13 @@ def analyze_image(
         raise DxfImportError("IMAGE_THRESHOLD_INVALID", "threshold must be in 0..255.")
     if min_area < 0:
         raise DxfImportError("IMAGE_MIN_AREA_INVALID", "min_area must be >= 0.")
+    mode = str(mode).strip().lower()
+    if mode not in {"silhouette", "line"}:
+        raise DxfImportError(
+            "IMAGE_MODE_INVALID",
+            "mode must be 'silhouette' or 'line'.",
+            hint="Use line for white-background black-line drawings; silhouette for filled shapes.",
+        )
     try:
         import cv2
         import numpy as np
@@ -87,8 +95,30 @@ def analyze_image(
         mask = ((gray >= int(threshold)).astype(np.uint8) * 255)
     else:
         mask = ((gray < int(threshold)).astype(np.uint8) * 255)
-    contours, _ = cv2.findContours(mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
-    warnings: list[str] = ["IMAGE_SILHOUETTE_MODE: line-art/OCR is not supported in this phase."]
+    if mode == "line":
+        # Close small gaps in scanned strokes, then take the outer boundary of
+        # each connected ink component. Nested strokes become holes via profile
+        # classification; text/dimension fragments are removed by min_area.
+        kernel = np.ones((3, 3), np.uint8)
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=1)
+        contours, hierarchy = cv2.findContours(mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+        # In line art, the outer boundary of every ink stroke is at an even
+        # nesting depth; odd depths are the inner edge of the same stroke.
+        depths: list[int] = []
+        if hierarchy is not None:
+            parents = hierarchy[0][:, 3].tolist()
+            for index in range(len(contours)):
+                depth = 0
+                parent = parents[index]
+                while parent != -1:
+                    depth += 1
+                    parent = parents[parent]
+                depths.append(depth)
+        contours = [contour for index, contour in enumerate(contours) if depths[index] % 2 == 0]
+        warnings: list[str] = ["IMAGE_LINE_MODE: line-art contours, no OCR/dimension recognition."]
+    else:
+        contours, _ = cv2.findContours(mask, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+        warnings = ["IMAGE_SILHOUETTE_MODE: line-art/OCR is not supported in this phase."]
     loops: list[Loop] = []
     height = int(gray.shape[0])
     skipped = 0

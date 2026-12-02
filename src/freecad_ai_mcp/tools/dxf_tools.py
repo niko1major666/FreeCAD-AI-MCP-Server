@@ -45,6 +45,7 @@ def _analyze_drawing(
     pixels_per_mm: float | None = None,
     threshold: int = 200,
     invert: bool = False,
+    mode: str = "silhouette",
 ):
     suffix = Path(path).expanduser().suffix.lower()
     if suffix == ".dxf":
@@ -83,6 +84,7 @@ def _analyze_drawing(
             threshold=threshold,
             min_area=min_area,
             invert=invert,
+            mode=mode,
             include_preview=include_preview,
         )
     if suffix == ".pdf":
@@ -131,6 +133,7 @@ def register(mcp, bridge) -> None:
         pixels_per_mm: float | None = None,
         threshold: int = 200,
         invert: bool = False,
+        mode: str = "silhouette",
         include_preview: bool = True,
     ) -> dict:
         """Analyze a DXF, SVG, vector PDF or raster silhouette without modifying FreeCAD.
@@ -148,6 +151,7 @@ def register(mcp, bridge) -> None:
           - clip: optional PDF clip [xmin,ymin,xmax,ymax] in final mm.
           - pixels_per_mm: required image calibration (image px per mm).
           - threshold/invert: image silhouette threshold (0..255) / invert polarity.
+          - mode: image mode 'silhouette' (filled) or 'line' (white-background strokes).
           - include_preview: include a small SVG preview of the outer profiles/holes.
         Preconditions: file exists; ezdxf/svgelements/pymupdf/opencv as appropriate.
         Returns: the standard MCP envelope with data {profile_count, profiles, units, bbox,
@@ -171,6 +175,7 @@ def register(mcp, bridge) -> None:
                 pixels_per_mm=pixels_per_mm,
                 threshold=threshold,
                 invert=invert,
+                mode=mode,
                 include_preview=include_preview,
             )
         except DxfImportError as exc:
@@ -202,6 +207,7 @@ def register(mcp, bridge) -> None:
         pixels_per_mm: float | None = None,
         threshold: int = 200,
         invert: bool = False,
+        mode: str = "silhouette",
         name: str | None = None,
         profiles: str = "all",
         heights: list[float] | None = None,
@@ -224,6 +230,7 @@ def register(mcp, bridge) -> None:
           - clip: optional PDF clip [xmin,ymin,xmax,ymax] in final mm.
           - pixels_per_mm: required image calibration (image px per mm).
           - threshold/invert: image silhouette threshold / invert polarity.
+          - mode: image mode 'silhouette' or 'line'.
           - name: optional ASCII-safe Body/output name; defaults to the file stem.
           - profiles: 'all' imports every independent outer profile; 'first' keeps one.
           - heights: optional per-profile extrusion heights, aligned with selected profiles.
@@ -252,6 +259,7 @@ def register(mcp, bridge) -> None:
                 pixels_per_mm=pixels_per_mm,
                 threshold=threshold,
                 invert=invert,
+                mode=mode,
                 include_preview=False,
             )
             specs = build_feature_specs(

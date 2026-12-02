@@ -3,9 +3,9 @@
 ## 1. Current state
 
 - Phase 1–12 complete; v0.3.0 release artifacts (DXF import).
-- **Phase 13–19 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
+- **Phase 13–20 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
   per-profile extrusion heights; SVG/PDF vector import + filters.
-- Tests: `python -m pytest` → **261 passed**.
+- Tests: `python -m pytest` → **262 passed**.
 - Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`; Phase 13 acceptance: `PHASE_13_ACCEPTANCE_OK`.
 - Wheel/sdist verification: `RELEASE_VERIFY_OK 0.3.0` (release assets unchanged).
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
@@ -173,6 +173,14 @@
 - Acceptance: `scripts/acceptance_phase19.py` → `PHASE_19_ACCEPTANCE_OK`; 10×6×10 mm, ~561.8 mm³.
 - Report: `docs/PHASE_18_REPORT.md` / `docs/PHASE_19_REPORT.md`.
 
+### Phase 20 — raster line-art mode
+- `mode="line"`: morphology close + RETR_TREE + even-depth stroke boundaries.
+- Nested strokes (outer frame + circular hole) become Profile/Hole.
+- No OCR / dimension recognition; pixels_per_mm still required.
+- Tests: white-background 2px frame + 2px circle → 10×6 mm, 1 hole.
+- Acceptance: `scripts/acceptance_phase20.py` → `PHASE_20_ACCEPTANCE_OK`.
+- Report: `docs/PHASE_20_REPORT.md`; 262 tests.
+
 ### Final audit — v0.2.0
 - `scripts/acceptance_all.ps1` → `ALL_ACCEPTANCE_OK` (Phase 1/2/3/3.5/4/6/7/8/9/10)
 - `pytest` 232 passed; wheel/sdist verification `RELEASE_VERIFY_OK 0.2.0`
@@ -193,6 +201,6 @@
 
 ## 5. Next actions
 
-1. v0.3.0 released; Phase 13–19 are on main at 0.4.0.dev0.
-2. Phase 20: line-art morphology / OCR dimension calibration; PDF multi-page batch.
+1. v0.3.0 released; Phase 13–20 are on main at 0.4.0.dev0.
+2. Phase 21: OCR dimension calibration, broken-line repair, PDF multi-page batch.
 3. Multi-view reconstruction research; v0.4.0 release after validation.

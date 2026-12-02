@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased — Phase 13/14/15/16/17/18/19
+## Unreleased — Phase 13/14/15/16/17/18/19/20
 
+- **位图线稿模式**：`mode="line"` 提取白底黑线的外轮廓/孔（奇偶 nesting），
+  `mode="silhouette"` 保留实心剪影；仍不做 OCR/尺寸识别。
 - **位图剪影导入**：PNG/JPG/TIFF/WEBP + `pixels_per_mm`；OpenCV 轮廓 → Profile；
-  支持孔、多轮廓、阈值/invert/min_area；线稿/OCR 明确不支持。
+  支持孔、多轮廓、阈值/invert/min_area。
 - **PDF 裁剪区域**：`clip=[xmin,ymin,xmax,ymax]` mm；只导入完全位于框内的 drawing；
   `PDF_NO_CLIP_GEOMETRY` / `PDF_CLIP_INVALID`。
 - **PDF/SVG 噪声过滤**：PDF `color`/`min_width`/`max_width`；SVG `layer` 按 path id 过滤；
@@ -16,8 +18,8 @@
 - **逐轮廓高度**：`drawing_import(heights=[h1,h2,...])` 为每个选中 profile 指定独立拉伸高度；
   数量不匹配返回 `DXF_HEIGHTS_MISMATCH`。
 - `drawing_analyze` 返回 `profile_count` / `profiles[]`；每个 profile 独立分配孔。
-- 新增 `scripts/acceptance_phase13.py` / `phase15.py` / `phase16.py` / `phase19.py`。
-- 全量测试：261 passed。
+- 新增 `scripts/acceptance_phase13.py` / `phase15.py` / `phase16.py` / `phase19.py` / `phase20.py`。
+- 全量测试：262 passed。
 - 仍限制：单视图、无嵌套岛、无 spline/ellipse/hatch、线稿/OCR/多视图未实现、多 Body 非事务。
 
 ## 0.3.0 — 2026-12-02
