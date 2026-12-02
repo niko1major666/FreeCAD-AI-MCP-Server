@@ -114,6 +114,8 @@ def analyze_image(
                     depth += 1
                     parent = parents[parent]
                 depths.append(depth)
+        else:
+            depths = [0] * len(contours)
         contours = [contour for index, contour in enumerate(contours) if depths[index] % 2 == 0]
         warnings: list[str] = ["IMAGE_LINE_MODE: line-art contours, no OCR/dimension recognition."]
     else:
