@@ -3,10 +3,8 @@
 ## 1. Current state
 
 - Phase 1–12 complete; v0.3.0 release artifacts (DXF import).
-- **Phase 13 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies.
-- **Phase 13 (DXF multi-profile) implemented**: multiple independent outer
-  profiles → multiple parametric Bodies; per-profile holes; `profiles="first"` compatibility.
-- **Phase 14 (per-profile heights) implemented**: `drawing_import(heights=[...])`.
+- **Phase 13/14 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
+  per-profile extrusion heights.
 - Tests: `python -m pytest` → **248 passed**.
 - Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`; Phase 13 acceptance: `PHASE_13_ACCEPTANCE_OK`.
 - Wheel/sdist verification: `RELEASE_VERIFY_OK 0.3.0` (release assets unchanged).
