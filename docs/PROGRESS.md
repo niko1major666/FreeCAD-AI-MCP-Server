@@ -3,10 +3,10 @@
 ## 1. Current state
 
 - Phase 1–12 complete; v0.3.0 release artifacts (DXF import).
-- **Phase 12 (DXF → 3D) implemented**: `drawing_analyze` / `drawing_import`,
-  line/arc geometry, DXF parser, acceptance script.
-- Tests: `python -m pytest` → **246 passed**.
-- Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`.
+- **Phase 13 (DXF multi-profile) implemented**: multiple independent outer
+  profiles → multiple parametric Bodies; per-profile holes; `profiles="first"` compatibility.
+- Tests: `python -m pytest` → **247 passed**.
+- Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`; Phase 13 acceptance: `PHASE_13_ACCEPTANCE_OK`.
 - Wheel/sdist verification: `RELEASE_VERIFY_OK 0.3.0` (release assets unchanged).
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
@@ -124,6 +124,15 @@
 - Limitation: one outer profile, no nested islands, no multi-view/PDF/image reconstruction.
 - Report: `docs/PHASE_12_REPORT.md`.
 
+### Phase 13 — DXF multi-profile / multi-Body
+- Parser returns `Profile(outer + holes)[]`; multiple outer profiles no longer error.
+- `drawing_import(profiles="all")` creates one Body per profile; `_01/_02` suffixes;
+  `profiles="first"` preserves Phase 12 behavior.
+- `drawing_analyze` adds `profile_count` and `profiles[]`; per-profile SVG preview.
+- Acceptance: `scripts/acceptance_phase13.py` → `PHASE_13_ACCEPTANCE_OK`.
+- Verified: two bodies 59214.601837 / 7717.256661 mm³; 247 tests.
+- Report: `docs/PHASE_13_REPORT.md`.
+
 ### Final audit — v0.2.0
 - `scripts/acceptance_all.ps1` → `ALL_ACCEPTANCE_OK` (Phase 1/2/3/3.5/4/6/7/8/9/10)
 - `pytest` 232 passed; wheel/sdist verification `RELEASE_VERIFY_OK 0.2.0`
@@ -144,7 +153,7 @@
 
 ## 5. Next actions
 
-1. Phase 12 is implemented; decide whether to cut **v0.3.0** with DXF import.
-2. Multi-outer-profile selection, multi-height/draft, PDF/SVG vector import.
+1. v0.3.0 released; Phase 13 multi-profile is merged and unreleased.
+2. Per-profile height/draft, layer/profile selection, PDF/SVG vector import.
 3. Image/scan assisted reading with mandatory human confirmation.
-4. Optional PyPI release / Linux/macOS CI; native axial/distance and dimension chains.
+4. Optional v0.4.0 release / PyPI; native axial/distance and dimension chains.

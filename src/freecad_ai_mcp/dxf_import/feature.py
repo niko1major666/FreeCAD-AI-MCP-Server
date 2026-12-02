@@ -49,30 +49,23 @@ def _loop_geometry(loop: Loop, loop_id: int) -> list[dict]:
     return geometry
 
 
-def build_feature_spec(
+def _build_for_profile(
     analysis: DxfAnalysis,
+    profile,
     *,
     height: float,
-    name: str | None = None,
+    part_name: str,
 ) -> dict:
-    """Build a prismatic FeatureSpec with the imported outer profile and holes."""
-    height = float(height)
-    if not (0 < height <= 100000):
-        raise DxfImportError(
-            "DXF_HEIGHT_INVALID",
-            f"height must be in (0, 100000] mm, got {height}.",
-        )
-    xmin, xmax, ymin, ymax = analysis.bbox
-    part_name = _safe_name(name or Path(analysis.path).stem)
+    xmin, xmax, ymin, ymax = profile.outer.bbox
     sketches = [
         {
             "name": "dxf_profile",
             "plane": "XY",
-            "geometry": _loop_geometry(analysis.outer, 0),
+            "geometry": _loop_geometry(profile.outer, 0),
         }
     ]
     hole_geometry: list[dict] = []
-    for index, hole in enumerate(analysis.holes):
+    for index, hole in enumerate(profile.holes):
         hole_geometry.extend(_loop_geometry(hole, index))
     if hole_geometry:
         sketches.append(
@@ -107,3 +100,51 @@ def build_feature_spec(
         "operations": operations,
         "output": part_name,
     }
+
+
+def build_feature_specs(
+    analysis: DxfAnalysis,
+    *,
+    height: float,
+    name: str | None = None,
+    profiles: str = "all",
+) -> list[dict]:
+    """Build one FeatureSpec per independent outer profile.
+
+    ``profiles='all'`` imports every outer profile; ``'first'`` keeps the old
+    single-body behavior. Names get ``_01`` suffixes when more than one profile
+    is selected.
+    """
+    height = float(height)
+    if not (0 < height <= 100000):
+        raise DxfImportError(
+            "DXF_HEIGHT_INVALID",
+            f"height must be in (0, 100000] mm, got {height}.",
+        )
+    mode = str(profiles or "all").strip().lower()
+    if mode not in {"all", "first"}:
+        raise DxfImportError(
+            "DXF_PROFILE_MODE_INVALID",
+            f"profiles must be 'all' or 'first', got {profiles!r}.",
+        )
+    selected = analysis.profiles if mode == "all" else analysis.profiles[:1]
+    base_name = _safe_name(name or Path(analysis.path).stem)
+    specs = []
+    for index, profile in enumerate(selected):
+        if len(selected) == 1:
+            part_name = base_name
+        else:
+            suffix = f"_{index + 1:02d}"
+            part_name = (base_name[: 64 - len(suffix)] + suffix)
+        specs.append(_build_for_profile(analysis, profile, height=height, part_name=part_name))
+    return specs
+
+
+def build_feature_spec(
+    analysis: DxfAnalysis,
+    *,
+    height: float,
+    name: str | None = None,
+) -> dict:
+    """Backward-compatible single-profile helper (first profile)."""
+    return build_feature_specs(analysis, height=height, name=name, profiles="first")[0]

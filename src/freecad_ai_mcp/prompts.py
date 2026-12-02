@@ -121,8 +121,10 @@ Input:
 Steps:
 1. Call drawing_analyze with the path/units/layer. Report units, bbox, hole_count,
    and any DXF_OPEN_PROFILE / DXF_MULTIPLE_OUTER_PROFILES / DXF_NESTED_ISLANDS error.
-2. Call drawing_import with dry_run=true and height={height}. Show the FeatureSpec summary
-   and warnings; do not create geometry before the user confirms.
+2. Call drawing_import with dry_run=true and height={height}. By default profiles="all"
+   creates one Body per independent outer profile; use profiles="first" only when the
+   user explicitly wants one part. Show the FeatureSpec summaries and warnings; do not
+   create geometry before the user confirms.
 3. After confirmation, call drawing_import with dry_run=false, then model_inspect.
 4. Report Body name, shape validity, volume, bbox, and the fact that the result is a
    parametric PartDesign Body that can be changed with model_modify.

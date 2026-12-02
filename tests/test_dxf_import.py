@@ -9,7 +9,7 @@ import pytest
 from mcp.shared.exceptions import MCPError
 
 from freecad_ai_mcp.compiler.plan import compile_spec
-from freecad_ai_mcp.dxf_import import DxfImportError, analyze_dxf, build_feature_spec
+from freecad_ai_mcp.dxf_import import DxfImportError, analyze_dxf, build_feature_spec, build_feature_specs
 from freecad_ai_mcp.server import create_server
 
 
@@ -126,7 +126,7 @@ def test_open_contour_is_actionable(tmp_path):
     assert exc.value.code == "DXF_OPEN_PROFILE"
 
 
-def test_multiple_outer_profiles_are_rejected(tmp_path):
+def test_multiple_outer_profiles_become_multiple_specs(tmp_path):
     path = make_dxf(
         tmp_path / "two.dxf",
         [
@@ -134,9 +134,14 @@ def test_multiple_outer_profiles_are_rejected(tmp_path):
             ("add_lwpolyline", ([(20, 0), (30, 0), (30, 10), (20, 10)],), {"close": True}),
         ],
     )
-    with pytest.raises(DxfImportError) as exc:
-        analyze_dxf(path)
-    assert exc.value.code == "DXF_MULTIPLE_OUTER_PROFILES"
+    analysis = analyze_dxf(path)
+    assert analysis.to_dict()["profile_count"] == 2
+    assert len(analysis.profiles) == 2
+    specs = build_feature_specs(analysis, height=5)
+    assert [spec["name"] for spec in specs] == ["two_01", "two_02"]
+    assert all(spec["operations"][0]["op"] == "pad" for spec in specs)
+    for spec in specs:
+        compile_spec(spec)
 
 
 def test_units_are_scaled_to_mm(tmp_path):
@@ -226,6 +231,23 @@ def test_drawing_import_forwards_compiled_payload(tmp_path):
     assert sent["parameters"]["height"] == 8.0
     assert payload["data"]["analysis"]["hole_count"] == 2
     assert payload["objects_created"] == ["dxf_plate"]
+
+
+def test_drawing_import_all_profiles_calls_bridge_per_profile(tmp_path):
+    path = make_dxf(
+        tmp_path / "two.dxf",
+        [
+            ("add_lwpolyline", ([(0, 0), (10, 0), (10, 10), (0, 10)],), {"close": True}),
+            ("add_lwpolyline", ([(20, 0), (30, 0), (30, 10), (20, 10)],), {"close": True}),
+        ],
+    )
+    bridge = FakeBridge()
+    mcp = create_server(bridge)
+    payload = _payload(asyncio.run(mcp.call_tool("drawing_import", {"path": str(path), "height": 5})))
+    assert len(bridge.calls) == 2
+    assert [call[1]["payload"]["name"] for call in bridge.calls] == ["two_01", "two_02"]
+    assert len(payload["data"]["feature_specs"]) == 2
+    assert len(payload["data"]["objects"]) == 2
 
 
 def test_drawing_analyze_error_is_structured(tmp_path):

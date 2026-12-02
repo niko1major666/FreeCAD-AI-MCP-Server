@@ -21,7 +21,8 @@ $cases = @(
     @{ Name = 'phase8'; Script = 'scripts\acceptance_phase8.py' },
     @{ Name = 'phase9'; Script = 'scripts\acceptance_phase9.py' },
     @{ Name = 'phase10'; Script = 'scripts\acceptance_phase10.py' },
-    @{ Name = 'phase12'; Script = 'scripts\acceptance_phase12.py' }
+    @{ Name = 'phase12'; Script = 'scripts\acceptance_phase12.py' },
+    @{ Name = 'phase13'; Script = 'scripts\acceptance_phase13.py' }
 
 )
 

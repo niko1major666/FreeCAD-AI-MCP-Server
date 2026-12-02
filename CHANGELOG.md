@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Phase 13
+
+- **DXF 多外轮廓 / 多 Body**：`drawing_import(profiles="all")` 为每个独立外轮廓创建一个
+  PartDesign Body；名称自动 `_01`/`_02`；`profiles="first"` 保持单 Body 兼容。
+- `drawing_analyze` 返回 `profile_count` / `profiles[]`；每个 profile 独立分配孔。
+- 新增 `scripts/acceptance_phase13.py`：两个零件同图导入，体积
+  59214.601837 / 7717.256661 mm³。
+- 全量测试：247 passed。
+- 仍限制：单视图、无嵌套岛、无 spline/ellipse/hatch、多 Body 非事务。
+
 ## 0.3.0 — 2026-12-02
 
 - DXF 图纸导入（单视图 2.5D）：新增 `drawing_analyze` / `drawing_import`；

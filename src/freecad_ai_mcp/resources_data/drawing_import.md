@@ -5,9 +5,9 @@
 
 ## 1. 支持范围
 
-Phase 12 只处理**单视图**、**平面**、**可拉伸**零件：
+Phase 12/13 处理**单视图**、**平面**、**可拉伸**零件：
 
-- 一个外闭合轮廓；
+- 一个或多个独立外闭合轮廓；默认每个外轮廓生成一个 Body（`_01`、`_02` 后缀）；
 - 0 个或多个内部孔；
 - 实体：`LINE`、`ARC`、`CIRCLE`、`LWPOLYLINE`、2D `POLYLINE`；`INSERT` 块引用会展开；
 - `LWPOLYLINE` 的 bulge 会转成精确圆弧；
@@ -16,7 +16,6 @@ Phase 12 只处理**单视图**、**平面**、**可拉伸**零件：
 
 暂不支持：
 
-- 多个独立外轮廓（会返回 `DXF_MULTIPLE_OUTER_PROFILES`）；
 - 嵌套岛（孔中孔，返回 `DXF_NESTED_ISLANDS`）；
 - 3D DXF、曲面、spline/ellipse/hatch；
 - 多视图自动重建完整 3D；
@@ -39,9 +38,10 @@ drawing_import(
   height=10,
   units="auto",
   layer="OUTLINE",
+  profiles="all",          # all = 每个外轮廓一个 Body；first = 只取第一个
   dry_run=true
 )
-  -> feature_spec + plan + payload（不创建对象）
+  -> feature_specs + plans + payloads（不创建对象）
 ```
 
 确认 payload 后关闭 `dry_run`，工具会调用现有 `model.create`：
@@ -74,7 +74,7 @@ drawing_import(..., dry_run=false)
 | `DXF_DEPENDENCY_MISSING` | 未安装 `ezdxf` | `pip install -e ".[dxf]"` |
 | `DXF_PARSE_FAILED` | DXF 无法解析 | 用 CAD 重新导出 ASCII DXF |
 | `DXF_OPEN_PROFILE` | 轮廓开口 | 闭合轮廓或增大 `tolerance` |
-| `DXF_MULTIPLE_OUTER_PROFILES` | 多个独立外轮廓 | 用 `layer` 隔离，或拆分文件 |
+| `DXF_ORPHAN_HOLE` | 孔无法归属任何外轮廓 | 检查重叠/嵌套轮廓，或用 `layer` 隔离 |
 | `DXF_NESTED_ISLANDS` | 孔中孔 | 拆分零件或移除岛 |
 | `DXF_LAYER_NOT_FOUND` | 指定图层不存在 | 使用返回的 `layers` |
 | `DXF_NO_CLOSED_PROFILE` | 没有可用闭合几何 | 检查图层/实体类型 |

@@ -129,6 +129,21 @@ class Loop:
         }
 
 
+@dataclass
+class Profile:
+    """One independent outer contour and the holes nested inside it."""
+
+    outer: Loop
+    holes: list[Loop] = field(default_factory=list)
+
+    def summary(self) -> dict:
+        return {
+            "outer": self.outer.summary(),
+            "holes": [hole.summary() for hole in self.holes],
+            "hole_count": len(self.holes),
+        }
+
+
 def _near(a: Point2D, b: Point2D, tolerance: float) -> bool:
     return math.hypot(a[0] - b[0], a[1] - b[1]) <= tolerance
 
@@ -355,7 +370,7 @@ def _bbox_contains(outer: tuple[float, float, float, float], inner: tuple[float,
     )
 
 
-def _classify_loops(loops: list[Loop]) -> tuple[Loop, list[Loop]]:
+def _classify_profiles(loops: list[Loop]) -> list[Profile]:
     for loop in loops:
         loop.depth = sum(
             1
@@ -372,15 +387,6 @@ def _classify_loops(loops: list[Loop]) -> tuple[Loop, list[Loop]]:
             "No outer closed profile was found.",
             hint="Check that the outer contour is closed and on the selected layer.",
         )
-    if len(outers) > 1:
-        raise DxfImportError(
-            "DXF_MULTIPLE_OUTER_PROFILES",
-            f"Found {len(outers)} independent outer profiles; select one layer or split the drawing.",
-            hint="Use 'layer' to isolate one part; Phase 12 builds one Body per import.",
-            details={"profiles": [loop.summary() for loop in outers[:10]]},
-        )
-    outer = outers[0]
-    holes = [loop for loop in loops if loop.depth == 1]
     nested = [loop for loop in loops if loop.depth > 1]
     if nested:
         raise DxfImportError(
@@ -389,30 +395,61 @@ def _classify_loops(loops: list[Loop]) -> tuple[Loop, list[Loop]]:
             hint="Split the drawing into simpler parts or remove the island.",
             details={"islands": [loop.summary() for loop in nested[:10]]},
         )
-    return outer, sorted(holes, key=lambda loop: loop.area, reverse=True)
+    holes = [loop for loop in loops if loop.depth == 1]
+    profiles: list[Profile] = []
+    assigned: set[int] = set()
+    for outer in sorted(outers, key=lambda loop: (round(loop.bbox[0], 6), round(loop.bbox[2], 6), -loop.area)):
+        inside = [
+            hole
+            for hole in holes
+            if id(hole) not in assigned
+            and _bbox_contains(outer.bbox, hole.bbox)
+            and point_in_polygon(hole.points[0], outer.points)
+        ]
+        assigned.update(id(hole) for hole in inside)
+        profiles.append(Profile(outer=outer, holes=sorted(inside, key=lambda loop: loop.area, reverse=True)))
+    orphaned = [hole for hole in holes if id(hole) not in assigned]
+    if orphaned:
+        raise DxfImportError(
+            "DXF_ORPHAN_HOLE",
+            "A closed hole could not be assigned to any outer profile.",
+            hint="Check overlapping/nested contours or isolate one part with a layer.",
+            details={"holes": [hole.summary() for hole in orphaned[:10]]},
+        )
+    return profiles
 
 
 def _svg_points(loop: Loop, y_max: float) -> str:
     return " ".join(f"{x:.6f},{y_max - y:.6f}" for x, y in loop.points)
 
 
-def _preview_svg(outer: Loop, holes: list[Loop]) -> str:
-    xmin, xmax, ymin, ymax = outer.bbox
+def _preview_svg(profiles: list[Profile]) -> str:
+    boxes = [profile.outer.bbox for profile in profiles]
+    xmin = min(box[0] for box in boxes)
+    xmax = max(box[1] for box in boxes)
+    ymin = min(box[2] for box in boxes)
+    ymax = max(box[3] for box in boxes)
     width, height = max(xmax - xmin, 1.0), max(ymax - ymin, 1.0)
     pad = max(width, height) * 0.06
     view_x, view_y = xmin - pad, ymin - pad
     view_w, view_h = width + 2 * pad, height + 2 * pad
-    outer_points = _svg_points(outer, ymax)
-    hole_parts = [
-        f'<polygon points="{_svg_points(loop, ymax)}" fill="#ffffff" stroke="#f97316" stroke-width="0.8" />'
-        for loop in holes
-    ]
+    parts: list[str] = []
+    for index, profile in enumerate(profiles):
+        fill = "#dbeafe" if index % 2 == 0 else "#dcfce7"
+        parts.append(
+            f'<polygon points="{_svg_points(profile.outer, ymax)}" fill="{fill}" '
+            'stroke="#58a6ff" stroke-width="1.5" />'
+        )
+        parts.extend(
+            f'<polygon points="{_svg_points(hole, ymax)}" fill="#ffffff" '
+            'stroke="#f97316" stroke-width="0.8" />'
+            for hole in profile.holes
+        )
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view_x:.6f} {view_y:.6f} {view_w:.6f} {view_h:.6f}" '
         f'width="800" height="520">'
         f'<rect x="{view_x:.6f}" y="{view_y:.6f}" width="{view_w:.6f}" height="{view_h:.6f}" fill="#0d1117" />'
-        f'<polygon points="{outer_points}" fill="#dbeafe" stroke="#58a6ff" stroke-width="1.5" />'
-        + "".join(hole_parts)
+        + "".join(parts)
         + "</svg>"
     )
 
@@ -426,17 +463,32 @@ class DxfAnalysis:
     entity_count: int
     layers: list[str]
     loops: list[Loop]
-    outer: Loop
-    holes: list[Loop]
+    profiles: list[Profile]
     warnings: list[str]
 
     @property
+    def outer(self) -> Loop:
+        """First profile outer (backward-compatible convenience)."""
+        return self.profiles[0].outer
+
+    @property
+    def holes(self) -> list[Loop]:
+        """First profile holes (backward-compatible convenience)."""
+        return self.profiles[0].holes
+
+    @property
     def bbox(self) -> tuple[float, float, float, float]:
-        return self.outer.bbox
+        boxes = [profile.outer.bbox for profile in self.profiles]
+        return (
+            min(box[0] for box in boxes),
+            max(box[1] for box in boxes),
+            min(box[2] for box in boxes),
+            max(box[3] for box in boxes),
+        )
 
     @property
     def preview_svg(self) -> str:
-        return _preview_svg(self.outer, self.holes)
+        return _preview_svg(self.profiles)
 
     def to_dict(self, *, include_preview: bool = True) -> dict:
         xmin, xmax, ymin, ymax = self.bbox
@@ -448,7 +500,9 @@ class DxfAnalysis:
             "entity_count": self.entity_count,
             "layers": self.layers,
             "loop_count": len(self.loops),
-            "hole_count": len(self.holes),
+            "profile_count": len(self.profiles),
+            "hole_count": sum(len(profile.holes) for profile in self.profiles),
+            "profiles": [profile.summary() for profile in self.profiles],
             "outer": self.outer.summary(),
             "holes": [loop.summary() for loop in self.holes],
             "bbox": {
@@ -588,7 +642,7 @@ def analyze_dxf(
 
     loops = _chain_segments(segments, max(float(tolerance), 1e-6), warnings) if segments else []
     loops.extend(circles)
-    outer, holes = _classify_loops(loops)
+    profiles = _classify_profiles(loops)
     return DxfAnalysis(
         path=str(source),
         units=unit_name,
@@ -597,8 +651,7 @@ def analyze_dxf(
         entity_count=entity_count,
         layers=sorted(layers),
         loops=loops,
-        outer=outer,
-        holes=holes,
+        profiles=profiles,
         warnings=warnings,
     )
 
