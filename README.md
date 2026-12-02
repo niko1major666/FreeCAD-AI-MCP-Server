@@ -206,7 +206,7 @@ D:\freecad\bin\freecad.exe scripts\dev\gui_demo_bridge.py
 脚本只对真实窗口帧做裁剪/缩放、字幕和 GIF 量化；若分辨率不同，调整
 `CAPTURE_BOX`（默认 `(0, 0, 2280, 1425)`）。`pyproject.toml` 的 dev extra 已包含 Pillow。
 
-### 4.8 DXF 图纸导入（Phase 12/13）
+### 4.8 DXF 图纸导入（Phase 12/13/14）
 
 安装可选 DXF 依赖：
 
