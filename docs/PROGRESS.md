@@ -4,8 +4,8 @@
 
 - Phase 1–12 complete; v0.3.0 release artifacts (DXF import).
 - **Phase 13/14 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
-  per-profile extrusion heights.
-- Tests: `python -m pytest` → **248 passed**.
+  per-profile extrusion heights; SVG/PDF vector import + filters.
+- Tests: `python -m pytest` → **257 passed**.
 - Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`; Phase 13 acceptance: `PHASE_13_ACCEPTANCE_OK`.
 - Wheel/sdist verification: `RELEASE_VERIFY_OK 0.3.0` (release assets unchanged).
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
@@ -140,6 +140,27 @@
   volume 3858.628330 mm³.
 - Report: `docs/PHASE_14_REPORT.md`.
 
+### Phase 15 — SVG vector import
+- `drawing_analyze` / `drawing_import` auto-detect `.svg`; `svgelements` 96 dpi → mm.
+- Closed SVG paths → Profile/multi-Body; open paths ignored; Bezier tessellated.
+- Acceptance: `scripts/acceptance_phase15.py` → `PHASE_15_ACCEPTANCE_OK`.
+- Verified: 100×60×10 SVG plate + Ø10 hole, volume 59214.601837 mm³; 252 tests.
+- PDF explicitly returns `PDF_IMPORT_NOT_IMPLEMENTED` (Phase 16 target).
+- Report: `docs/PHASE_15_REPORT.md`.
+
+### Phase 16 — PDF vector import
+- `drawing_analyze` / `drawing_import` auto-detect `.pdf`; PyMuPDF drawings → Segment/Loop.
+- PDF points → mm, y flip; page=1-based; min_area filter; scanned page rejected.
+- Acceptance: `scripts/acceptance_phase16.py` → `PHASE_16_ACCEPTANCE_OK`.
+- Verified: 100×60×10 vector PDF + Ø10 hole, volume 59214.601837 mm³; 255 tests.
+- Report: `docs/PHASE_16_REPORT.md`.
+
+### Phase 17 — PDF/SVG noise filters
+- PDF `color`/`min_width`/`max_width`; SVG `layer` by path id; min_area already in PDF.
+- Structured errors `PDF_NO_MATCHING_GEOMETRY` / `SVG_LAYER_NOT_FOUND`.
+- Acceptance: Phase 16 PDF acceptance still passes; 257 tests.
+- Report: `docs/PHASE_17_REPORT.md`.
+
 ### Final audit — v0.2.0
 - `scripts/acceptance_all.ps1` → `ALL_ACCEPTANCE_OK` (Phase 1/2/3/3.5/4/6/7/8/9/10)
 - `pytest` 232 passed; wheel/sdist verification `RELEASE_VERIFY_OK 0.2.0`
@@ -160,7 +181,7 @@
 
 ## 5. Next actions
 
-1. v0.3.0 released; Phase 13 multi-profile is merged and unreleased.
-2. Per-profile height/draft, layer/profile selection, PDF/SVG vector import.
-3. Image/scan assisted reading with mandatory human confirmation.
+1. v0.3.0 released; Phase 13–17 are on main at 0.4.0.dev0.
+2. Phase 18: PDF crop/multi-page batch, SVG group inheritance, calibration UX.
+3. Image/scan assisted reading with mandatory human confirmation; multi-view research.
 4. Optional v0.4.0 release / PyPI; native axial/distance and dimension chains.

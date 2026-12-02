@@ -319,7 +319,13 @@ def _entity_segments(entity, *, factor: float, warnings: list[str]) -> list[Segm
     return []
 
 
-def _chain_segments(segments: list[Segment], tolerance: float, warnings: list[str]) -> list[Loop]:
+def _chain_segments(
+    segments: list[Segment],
+    tolerance: float,
+    warnings: list[str],
+    *,
+    ignore_open: bool = False,
+) -> list[Loop]:
     remaining = list(segments)
     loops: list[Loop] = []
     while remaining:
@@ -334,6 +340,12 @@ def _chain_segments(segments: list[Segment], tolerance: float, warnings: list[st
                 if _near(segment.start, end, tolerance) or _near(segment.end, end, tolerance)
             ]
             if not candidates:
+                if ignore_open:
+                    warnings.append(
+                        "VECTOR_OPEN_CONTOUR_IGNORED: "
+                        f"{len(chain)} segment(s) ending near {list(round(value, 6) for value in end)}"
+                    )
+                    break
                 raise DxfImportError(
                     "DXF_OPEN_PROFILE",
                     "A DXF contour is open; cannot build a closed sketch.",
@@ -356,6 +368,15 @@ def _chain_segments(segments: list[Segment], tolerance: float, warnings: list[st
             end = candidate.end
             if len(chain) > 10000:
                 raise DxfImportError("DXF_CONTOUR_TOO_COMPLEX", "A DXF contour has more than 10000 segments.")
+        if not _near(end, start, tolerance):
+            if ignore_open:
+                continue
+            raise DxfImportError(
+                "DXF_OPEN_PROFILE",
+                "A DXF contour is open; cannot build a closed sketch.",
+                hint="Close the contour or increase tolerance; open contours are not extruded.",
+                details={"start": list(start), "end": list(end), "segments_in_chain": len(chain)},
+            )
         chain[-1].end = start
         loops.append(Loop(segments=chain, layer=first.layer))
     return loops

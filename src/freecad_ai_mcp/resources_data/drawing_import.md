@@ -1,18 +1,20 @@
-# DXF 图纸导入 — Phase 12/13/14
+# DXF / SVG / PDF 图纸导入 — Phase 12–17
 
 > 状态：**单视图 2.5D 导入已实现**。目标是把 DXF 中的平面闭合轮廓转换为**可参数化
 > 的 PartDesign Body**，而不是一次性“哑实体”。
 
 ## 1. 支持范围
 
-Phase 12/13 处理**单视图**、**平面**、**可拉伸**零件：
+Phase 12–17 处理**单视图**、**平面**、**可拉伸**零件，支持 DXF / SVG / 矢量 PDF：
 
 - 一个或多个独立外闭合轮廓；默认每个外轮廓生成一个 Body（`_01`、`_02` 后缀）；
 - 0 个或多个内部孔；
 - 实体：`LINE`、`ARC`、`CIRCLE`、`LWPOLYLINE`、2D `POLYLINE`；`INSERT` 块引用会展开；
 - `LWPOLYLINE` 的 bulge 会转成精确圆弧；
 - 单位：`$INSUNITS` 或显式 `units`（mm/cm/m/in/ft）；
-- 可选图层过滤、比例因子、端点闭合容差。
+- 可选图层过滤、比例因子、端点闭合容差；
+- SVG：96dpi 视口换算 mm，Bezier 折线化；PDF：单页矢量图元，72dpi points 换算 mm，
+  需 `scale` 校准；扫描件返回 `PDF_NO_VECTOR_GEOMETRY`。
 
 暂不支持：
 
@@ -27,7 +29,19 @@ Phase 12/13 处理**单视图**、**平面**、**可拉伸**零件：
 
 ```text
 drawing_analyze(path="D:\\drawings\\plate.dxf", units="auto")
-  -> units / bbox / outer / holes / layers / warnings / preview_svg
+  -> units / bbox / profiles / holes / layers / warnings / preview_svg
+
+drawing_analyze(path="D:\\drawings\\plate.svg")
+  -> SVG 96dpi 坐标换算为 mm，开放路径忽略
+
+drawing_analyze(path="D:\\drawings\\plate.pdf", page=1, min_area=0.5)
+  -> 单页矢量 PDF，开放/小轮廓忽略
+
+drawing_analyze(path="D:\\drawings\\plate.pdf", page=1, color="000000", min_width=0.5)
+  -> 只保留黑色、线宽 >=0.5 的矢量路径
+
+drawing_analyze(path="D:\\drawings\\plate.svg", layer="outline")
+  -> 按 path id 选取外轮廓
 ```
 
 确认后导入：
@@ -78,6 +92,15 @@ drawing_import(..., dry_run=false)
 | `DXF_OPEN_PROFILE` | 轮廓开口 | 闭合轮廓或增大 `tolerance` |
 | `DXF_ORPHAN_HOLE` | 孔无法归属任何外轮廓 | 检查重叠/嵌套轮廓，或用 `layer` 隔离 |
 | `DXF_HEIGHTS_MISMATCH` | `heights` 数量与选中 profile 不一致 | 传入与 `profiles[]` 数量相同的数组 |
+| `SVG_DEPENDENCY_MISSING` | 未安装 `svgelements` | `pip install -e ".[vector]"` |
+| `SVG_NO_CLOSED_PROFILE` | SVG 没有闭合轮廓 | 闭合路径或使用 Polygon/Rect/Circle |
+| `SVG_LAYER_NOT_FOUND` | 没有匹配的 SVG path id | 使用实际 id 或移除 `layer` |
+| `PDF_NO_MATCHING_GEOMETRY` | 颜色/线宽过滤后无图元 | 放宽 color/min_width 或移除过滤 |
+| `PDF_COLOR_INVALID` | 颜色不是 6 位 hex | 使用例如 `000000` |
+| `PDF_DEPENDENCY_MISSING` | 未安装 `pymupdf` | `pip install -e ".[vector]"` |
+| `PDF_NO_VECTOR_GEOMETRY` | 扫描/无矢量页面 | 使用矢量 PDF 或 OCR/视觉方案 |
+| `PDF_PAGE_NOT_FOUND` | 页码越界 | 使用 1-based 有效页码 |
+| `PDF_NO_CLOSED_PROFILE` | 没有闭合矢量轮廓 | 检查页面、`min_area` 或导出干净 PDF |
 | `DXF_NESTED_ISLANDS` | 孔中孔 | 拆分零件或移除岛 |
 | `DXF_LAYER_NOT_FOUND` | 指定图层不存在 | 使用返回的 `layers` |
 | `DXF_NO_CLOSED_PROFILE` | 没有可用闭合几何 | 检查图层/实体类型 |
@@ -85,12 +108,11 @@ drawing_import(..., dry_run=false)
 
 ## 5. 限制与下一步
 
-Phase 12 是“向图纸全自动转 3D 靠近”的第一步：单视图、2.5D、确定性。
+Phase 12–17 已覆盖 DXF、SVG、矢量 PDF 的单视图 2.5D 导入，但仍不是完整多视图重建：
 
-后续阶段可以增加：
+- 仅单视图；扫描件/图片需要 OCR + 视觉辅助；
+- 多外轮廓已支持，但重叠/嵌套岛仍受限；
+- SVG/PDF Bezier 折线化，且 PDF 需比例校准；
+- 多 Body 创建非事务性。
 
-1. 多轮廓/多 Body 选择；
-2. 拉伸方向、两侧对称、多个高度区间；
-3. PDF/SVG 矢量路径导入；
-4. OCR + LLM 视觉辅助的尺寸提取；
-5. 多视图投影重建（高难度，需人工确认）。
+下一步：PDF 颜色/线宽/裁剪过滤与多页批处理、扫描件 OCR/视觉辅助、双面拉伸/拔模、多视图重建研究，最后切 v0.4.0。

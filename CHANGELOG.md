@@ -1,16 +1,21 @@
 # Changelog
 
-## Unreleased — Phase 13/14
+## Unreleased — Phase 13/14/15/16/17
 
+- **PDF/SVG 噪声过滤**：PDF `color`/`min_width`/`max_width`；SVG `layer` 按 path id 过滤；
+  结构化返回 `PDF_NO_MATCHING_GEOMETRY` / `SVG_LAYER_NOT_FOUND`。
+- **PDF 矢量图纸导入**：`drawing_analyze` / `drawing_import` 自动识别 `.pdf`；支持 page、
+  scale、min_area；矢量线条/矩形/Bezier 转为闭合轮廓；扫描件返回 `PDF_NO_VECTOR_GEOMETRY`。
+- **SVG 矢量图纸导入**：闭合路径转为 Profile，支持多外轮廓、逐轮廓高度、圆孔；开放路径忽略，Bezier 折线化。
 - **DXF 多外轮廓 / 多 Body**：`drawing_import(profiles="all")` 为每个独立外轮廓创建一个
   PartDesign Body；名称自动 `_01`/`_02`；`profiles="first"` 保持单 Body 兼容。
 - **逐轮廓高度**：`drawing_import(heights=[h1,h2,...])` 为每个选中 profile 指定独立拉伸高度；
   数量不匹配返回 `DXF_HEIGHTS_MISMATCH`。
 - `drawing_analyze` 返回 `profile_count` / `profiles[]`；每个 profile 独立分配孔。
-- 新增 `scripts/acceptance_phase13.py`：两个零件同图导入，体积
-  59214.601837 / 7717.256661 mm³；`heights=[10,5]` 时第二个为 3858.628330 mm³。
-- 全量测试：248 passed。
-- 仍限制：单视图、无嵌套岛、无 spline/ellipse/hatch、多 Body 非事务。
+- 新增 `scripts/acceptance_phase13.py` / `acceptance_phase15.py` / `acceptance_phase16.py`；
+  SVG/PDF 验收分别输出 `PHASE_15_ACCEPTANCE_OK` / `PHASE_16_ACCEPTANCE_OK`。
+- 全量测试：257 passed。
+- 仍限制：单视图、无嵌套岛、无 spline/ellipse/hatch、扫描件/多视图未实现、多 Body 非事务。
 
 ## 0.3.0 — 2026-12-02
 

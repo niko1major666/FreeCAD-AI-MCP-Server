@@ -3,7 +3,7 @@
 [![CI](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml/badge.svg)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/niko1major666/FreeCAD-AI-MCP-Server)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/releases)
 
-> **Phase 13/14：DXF 多外轮廓 / 多 Body / 逐轮廓高度（开发中，`0.4.0.dev0`）**；Phase 12 单视图 DXF 已随 v0.3.0 发布。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
+> **Phase 13/14/15/16/17：DXF 多轮廓 / 逐轮廓高度 / SVG / PDF / 噪声过滤（开发中，`0.4.0.dev0`）**；Phase 12 单视图 DXF 已随 v0.3.0 发布。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
 
 ![快速开始：安装 → 启动 bridge → 建模 → 修改 → 装配 → 出图](https://raw.githubusercontent.com/niko1major666/FreeCAD-AI-MCP-Server/main/docs/assets/quickstart.gif)
 
@@ -60,8 +60,8 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `drawing_create` | 编译 DrawingSpec：ISO 比例、视图布局、TechDraw 页面/视图；auto/显式线性+孔径尺寸 |
 | `drawing_export` | 导出页面为 PDF/SVG/DXF（PDF/SVG 需 GUI；headless 返回 GUI_REQUIRED） |
 | `drawing_inspect` | 返回页面、视图、比例、尺寸、输出文件与最后导出信息 |
-| `drawing_analyze` | Phase 12/13：分析单视图 DXF，返回单位/bbox/外轮廓数组/孔/图层/警告/SVG 预览；不写入 FreeCAD |
-| `drawing_import` | Phase 12/13：把 DXF 闭合轮廓编译成 FeatureSpec 并拉伸为可参数化 Body；支持多外轮廓、dry_run |
+| `drawing_analyze` | Phase 12–17：分析 DXF/SVG/PDF 单视图；支持 PDF page/color/width、SVG id、min_area；不写入 FreeCAD |
+| `drawing_import` | Phase 12–17：DXF/SVG/PDF 闭合轮廓 → 可参数化 Body；多轮廓、逐轮廓高度、过滤、dry_run |
 
 工具 description 已写明输入、前置条件、返回结构、典型失败模式；公共输入不含裸 Face/Edge 索引。
 Phase 3 默认 placement-first；`backend=native` 支持 fixed/plane_coincident（offset=0、至少一个
@@ -206,18 +206,22 @@ D:\freecad\bin\freecad.exe scripts\dev\gui_demo_bridge.py
 脚本只对真实窗口帧做裁剪/缩放、字幕和 GIF 量化；若分辨率不同，调整
 `CAPTURE_BOX`（默认 `(0, 0, 2280, 1425)`）。`pyproject.toml` 的 dev extra 已包含 Pillow。
 
-### 4.8 DXF 图纸导入（Phase 12/13/14）
+### 4.8 DXF / SVG / PDF 图纸导入（Phase 12–17）
 
-安装可选 DXF 依赖：
+安装可选依赖：
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -e ".[dxf]"
+# SVG / PDF：
+.\.venv\Scripts\python.exe -m pip install -e ".[vector]"
 ```
 
 先分析，不写 FreeCAD：
 
 ```text
 drawing_analyze(path="D:\\...\\examples\\dxf\\plate_with_holes.dxf")
+drawing_analyze(path="D:\\...\\examples\\svg\\plate_with_hole.svg")
+drawing_analyze(path="D:\\...\\drawing.pdf", page=1, color="000000", min_width=0.5)
 ```
 
 干跑并检查生成的 FeatureSpec：
@@ -240,7 +244,11 @@ drawing_import(path="D:\\...\\examples\\dxf\\plate_with_holes.dxf", height=10)
 
 `profiles="all"` 会为每个独立外轮廓创建一个 Body（`_01`、`_02` 后缀）；`profiles="first"`
 只取第一个。`heights=[...]` 可为每个 profile 指定独立厚度；不传时使用统一 `height`。
-当前支持单视图、多个独立外轮廓；仍然不支持孔中孔、spline/hatch、多视图自动重建。
+当前支持 DXF、SVG、矢量 PDF 单视图、多个独立外轮廓；SVG/PDF Bezier 会折线化；
+扫描件/图片、孔中孔、spline/hatch、多视图自动重建仍不支持。
+
+PDF 可用 `color`（6 位 hex）、`min_width`/`max_width` 过滤图框/尺寸线；SVG 可用 `layer`
+按 path id 选取外轮廓。过滤后没有匹配几何会返回结构化错误，建议先 `dry_run`。
 完整契约和错误码见 `docs/drawing_import.md` / `docs://drawing-import`。
 
 ## 5. 验收
@@ -372,6 +380,28 @@ Phase 13（DXF 多外轮廓 / 多 Body）：
 
 
 
+Phase 15（SVG 矢量图纸）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase15.py
+```
+
+`examples/svg/plate_with_hole.svg` 经 `drawing_analyze → drawing_import` 生成 100×60×10 板 +
+Ø10 孔，体积 59214.601837 mm³；PDF 明确返回 `PDF_IMPORT_NOT_IMPLEMENTED`。预期最后一行
+`PHASE_15_ACCEPTANCE_OK`。详见 `docs/PHASE_15_REPORT.md`。
+
+
+Phase 16（PDF 矢量图纸）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase16.py
+```
+
+100×60 mm 矢量 PDF + Ø10 孔，`drawing_import` 生成 59214.601837 mm³ 的 Body；扫描件
+返回 `PDF_NO_VECTOR_GEOMETRY`。预期最后一行 `PHASE_16_ACCEPTANCE_OK`。详见
+`docs/PHASE_16_REPORT.md`。
+
+
 Release（wheel/sdist）：
 
 ```powershell
@@ -421,6 +451,9 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 12 | DXF 图纸导入：闭合轮廓 → 参数化 2.5D Body | 已完成（v0.3.0，单视图） |
 | 13 | DXF 多外轮廓 / 多 Body | 已完成（单视图） |
 | 14 | 逐轮廓独立拉伸高度 | 已完成（`heights=[...]`） |
+| 15 | SVG 矢量图纸导入 | 已完成（单视图） |
+| 16 | PDF 矢量图纸导入 | 已完成（单页矢量） |
+| 17 | PDF/SVG 颜色/线宽/id 过滤 | 已完成 |
 | Final | 最终全链路审计（acceptance + wheel） | 已完成 |
 
 ## 8. 本机探测结论

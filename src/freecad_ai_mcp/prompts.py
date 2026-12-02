@@ -119,8 +119,10 @@ Input:
 - layer: {layer or "all layers"}
 
 Steps:
-1. Call drawing_analyze with the path/units/layer. Report units, bbox, hole_count,
-   and any DXF_OPEN_PROFILE / DXF_MULTIPLE_OUTER_PROFILES / DXF_NESTED_ISLANDS error.
+1. Call drawing_analyze with the path/units/layer. DXF, SVG and vector PDF are supported;
+   use page=... for PDF and expect PDF_NO_VECTOR_GEOMETRY for scanned pages. For noisy PDFs,
+   try color/min_width; for SVG use layer=<path id>. Report units, bbox, hole_count, and any
+   DXF_OPEN_PROFILE / DXF_NESTED_ISLANDS / SVG_NO_CLOSED_PROFILE / PDF_NO_MATCHING_GEOMETRY error.
 2. Call drawing_import with dry_run=true and height={height}. By default profiles="all"
    creates one Body per independent outer profile; use profiles="first" only when the
    user explicitly wants one part. If the drawing has multiple thicknesses, pass
