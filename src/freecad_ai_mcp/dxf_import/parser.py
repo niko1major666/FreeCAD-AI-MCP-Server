@@ -494,6 +494,8 @@ def _analyze_entities(doc, factor: float, layer: str | None, warnings: list[str]
             continue
         for entity in _expanded_entities(top, warnings):
             entity_layer = str(entity.dxf.get("layer", "0"))
+            if entity_layer == "0" and top_layer != "0":
+                entity_layer = top_layer
             if layer and entity_layer != layer:
                 # Block geometry on layer 0 inherits the INSERT layer in most CAD
                 # exports; keep the top-level filter authoritative.
