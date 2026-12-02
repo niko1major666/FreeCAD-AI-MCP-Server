@@ -81,6 +81,15 @@ def register(mcp) -> None:
         return _read_doc("docs/schemas/drawing_spec.md", "drawing_spec.md")
 
     @mcp.resource(
+        "docs://drawing-import",
+        name="DXF drawing import",
+        description="Phase 12 single-view DXF to prismatic 3D import contract and limitations.",
+        mime_type="text/markdown",
+    )
+    def drawing_import_doc() -> str:
+        return _read_doc("docs/drawing_import.md", "drawing_import.md")
+
+    @mcp.resource(
         "docs://error-codes",
         name="Error codes",
         description="Actionable mapping from MCP/bridge error codes to fixes.",

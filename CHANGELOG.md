@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Phase 12
+
+- **DXF 图纸导入（单视图 2.5D）**：新增 `drawing_analyze` / `drawing_import`；
+  `LINE`/`ARC`/`CIRCLE`/`LWPOLYLINE`/2D `POLYLINE` → 闭合轮廓 → FeatureSpec →
+  可参数化 PartDesign Body。
+- 几何 schema 增加 `line` / `arc`（`start`/`mid`/`end` + `loop`），bridge 自动添加
+  闭合 Coincident 约束；支持精确圆弧、bulge、单位/比例/图层/闭合容差。
+- 新增 `docs/drawing_import.md`、`docs://drawing-import`、`drawing_to_3d` Prompt、
+  `examples/dxf/plate_with_holes.dxf`、`scripts/acceptance_phase12.py`。
+- 验证：`242 passed`；`PHASE_12_ACCEPTANCE_OK`（100×60×10 板 + 2×Ø10 孔，
+  volume 58429.203673 mm³；`model_modify(height=20)` 后 116858.407346 mm³）。
+- 限制：仅一个外轮廓；不支持多外轮廓、嵌套岛、spline/hatch、多视图和 PDF/图片自动识别。
+
 ## 0.2.0 — 2026-11-28
 
 首个公开发布版本，覆盖 Phase 1–10：

@@ -3,8 +3,11 @@
 ## 1. Current state
 
 - Phase 1–11 complete; v0.2.0 release artifacts.
-- Tests: `python -m pytest` → **232 passed**.
-- Wheel/sdist verification: `RELEASE_VERIFY_OK 0.2.0`.
+- **Phase 12 (DXF → 3D) implemented**: `drawing_analyze` / `drawing_import`,
+  line/arc geometry, DXF parser, acceptance script.
+- Tests: `python -m pytest` → **242 passed**.
+- Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`.
+- Wheel/sdist verification: `RELEASE_VERIFY_OK 0.2.0` (release assets unchanged).
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
 - Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including
@@ -110,6 +113,17 @@
 - Wheel/sdist: `dist/freecad_ai_mcp-0.2.0-py3-none-any.whl` / `.tar.gz`
 - Report: `docs/PHASE_11_REPORT.md`; guide: `docs/RELEASING.md`
 
+### Phase 12 — DXF drawing import (single-view 2.5D)
+- New `line`/`arc` FeatureSpec geometry with `loop` ids; bridge adds Coincident constraints.
+- New pure-Python `wire` helpers, DXF parser (`ezdxf`), outer/hole classification, SVG preview.
+- New MCP tools `drawing_analyze` / `drawing_import`; `drawing_to_3d` Prompt; resource
+  `docs://drawing-import`.
+- Example: `examples/dxf/plate_with_holes.dxf`; acceptance: `scripts/acceptance_phase12.py`.
+- Verified: 100×60×10 plate + 2×Ø10 holes, volume 58429.203673 mm³;
+  `model_modify(height=20)` → 116858.407346 mm³.
+- Limitation: one outer profile, no nested islands, no multi-view/PDF/image reconstruction.
+- Report: `docs/PHASE_12_REPORT.md`.
+
 ### Final audit — v0.2.0
 - `scripts/acceptance_all.ps1` → `ALL_ACCEPTANCE_OK` (Phase 1/2/3/3.5/4/6/7/8/9/10)
 - `pytest` 232 passed; wheel/sdist verification `RELEASE_VERIFY_OK 0.2.0`
@@ -130,6 +144,7 @@
 
 ## 5. Next actions
 
-1. Final audit complete; repository is at v0.2.0 with a clean release build.
-2. Optional PyPI release / Linux/macOS CI.
-3. Native axial/distance, dimension chains, loft guide curves.
+1. Phase 12 is implemented; decide whether to cut **v0.3.0** with DXF import.
+2. Multi-outer-profile selection, multi-height/draft, PDF/SVG vector import.
+3. Image/scan assisted reading with mandatory human confirmation.
+4. Optional PyPI release / Linux/macOS CI; native axial/distance and dimension chains.

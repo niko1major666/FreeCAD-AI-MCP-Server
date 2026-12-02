@@ -105,6 +105,31 @@ Never claim complete dimensioning: dimensions are best-effort and report partial
 """
 
     @mcp.prompt(
+        name="drawing_to_3d",
+        title="Import a DXF drawing as 3D",
+        description="Analyze a single-view DXF, preview the profiles, then extrude a parametric Body.",
+    )
+    def drawing_to_3d(path: str, height: float = 10.0, units: str = "auto", layer: str = "") -> str:
+        return f"""Read resource docs://drawing-import first, then import a DXF drawing.
+
+Input:
+- path: {path}
+- height: {height} mm
+- units: {units}
+- layer: {layer or "all layers"}
+
+Steps:
+1. Call drawing_analyze with the path/units/layer. Report units, bbox, hole_count,
+   and any DXF_OPEN_PROFILE / DXF_MULTIPLE_OUTER_PROFILES / DXF_NESTED_ISLANDS error.
+2. Call drawing_import with dry_run=true and height={height}. Show the FeatureSpec summary
+   and warnings; do not create geometry before the user confirms.
+3. After confirmation, call drawing_import with dry_run=false, then model_inspect.
+4. Report Body name, shape validity, volume, bbox, and the fact that the result is a
+   parametric PartDesign Body that can be changed with model_modify.
+Never invent dimensions; if the DXF has multiple outer profiles, ask for a layer or split.
+"""
+
+    @mcp.prompt(
         name="natural_language_demo",
         title="End-to-end natural-language demo",
         description="Model, modify, assemble/export a part in one guided workflow.",

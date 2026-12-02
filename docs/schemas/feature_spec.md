@@ -1,6 +1,7 @@
 # FeatureSpec — 声明式特征建模 Schema
 
-> 状态：**Phase 2 已实现**（prismatic 编译器 + `model_create` / `model_inspect` / `model_list`）。
+> 状态：**Phase 2 已实现**（prismatic 编译器 + `model_create` / `model_inspect` / `model_list`）；
+> **Phase 12** 增加 DXF 导入所需的 `line` / `arc` 闭合轮廓几何。
 > 机器可读 schema：`docs/schemas/feature_spec.json`（打包副本 `resources_data/feature_spec.json`）。
 > MCP Resource：`schema://feature`
 >
@@ -282,11 +283,11 @@ bbox = 100 × 60 × 12 mm，体积 ≈ 71319 mm³（= 72000 − π·4.25²·12�
 |---|---|
 | `type` | 只编译 `prismatic`；其他类型 schema 合法但返回 `UNSUPPORTED_TYPE` |
 | `base_plane` | 只接受 `"XY"` / `"XZ"` / `"YZ"`；`{origin, normal}` 返回 `UNSUPPORTED_PLANE` |
-| `sketch.geometry` | `circle`（center/radius）与 `rectangle`（center/width/height），center 缺省 `[0,0]` |
+| `sketch.geometry` | `circle`（center/radius）、`rectangle`（center/width/height）、`line`（start/end）与 `arc`（start/mid/end）；`loop` id 把同一 sketch 中的多个闭合线框分开 |
 | `sketch.constraints` | `diameter`/`radius`/`width`/`height` 作为**校验**约束（必须与几何一致，否则 `CONSTRAINT_MISMATCH`）；`horizontal`/`vertical`/`coincident`/`equal`/`distance_*` 目前仅作声明，不驱动求解器 |
 | `operations` | 第一个操作必须是 `pad`；`pocket` 支持 `through_all`；`fillet`/`chamfer` 只接受边选择器 |
 | 边选择器 | `all_vertical_edges`、`all_vertical_edges_of_hole`（其余返回 `SELECTOR_WRONG_TYPE`） |
-| 可行性错误码 | `BASE_OPERATION`、`POCKET_TOO_DEEP`、`HOLE_OUTSIDE_PROFILE`、`HOLE_SPANS_PROFILE`、`FILLET_TOO_LARGE`、`CHAMFER_TOO_LARGE`、`CONSTRAINT_MISMATCH` |
+| 可行性错误码 | `BASE_OPERATION`、`POCKET_TOO_DEEP`、`HOLE_OUTSIDE_PROFILE`、`HOLE_SPANS_PROFILE`、`WIRE_NOT_CLOSED`、`FILLET_TOO_LARGE`、`CHAMFER_TOO_LARGE`、`CONSTRAINT_MISMATCH` |
 
 Bridge 端的 `model.create` 只执行编译器产出的 payload（`sketches` + `operations` + `parameters`），
 不再接受裸拓扑索引；`model.inspect` 返回的 `selectors` 字段列出当前零件可继续使用的语义选择器。

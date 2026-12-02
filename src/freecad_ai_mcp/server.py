@@ -29,10 +29,13 @@ Workflow:
    assembly_inspect/assembly_solve/assembly_add_joint as needed.
 7. Call drawing_create with a DrawingSpec, then drawing_export and drawing_inspect.
    PDF/SVG export requires the GUI backend; headless returns GUI_REQUIRED.
-8. Read docs://bridge-contract when you need the wire protocol or error codes.
-9. Use MCP Prompts (model_plate, modify_part, assembly_bracket, drawing_part,
-   natural_language_demo) and resources examples://readme / docs://error-codes
-   for guided workflows.
+8. For a DXF drawing, call drawing_analyze first; then drawing_import with dry_run=true
+   and only after confirmation repeat it with dry_run=false. Phase 12 supports one
+   single-view outer profile plus holes, not multi-view reconstruction.
+9. Read docs://bridge-contract when you need the wire protocol or error codes.
+10. Use MCP Prompts (model_plate, modify_part, assembly_bracket, drawing_part,
+    drawing_to_3d, natural_language_demo) and resources examples://readme /
+    docs://error-codes / docs://drawing-import for guided workflows.
 
 Rules:
 - Never guess document or object names; use document_list/document_inspect first.

@@ -3,7 +3,7 @@
 [![CI](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml/badge.svg)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/niko1major666/FreeCAD-AI-MCP-Server)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/releases)
 
-> **Phase 11：发布工程（v0.2.0）**。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
+> **Phase 12：DXF 图纸导入（单视图 2.5D）**；v0.2.0 发布内容保持可用。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
 
 ![快速开始：安装 → 启动 bridge → 建模 → 修改 → 装配 → 出图](https://raw.githubusercontent.com/niko1major666/FreeCAD-AI-MCP-Server/main/docs/assets/quickstart.gif)
 
@@ -40,7 +40,7 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 - GUI 模式的所有写操作走主线程队列；headless 模式由 FreeCADCmd 主线程消费队列。
 - headless 是默认路径；GUI 通过配置/状态文件切换。
 
-## 2. 工具（Phase 1–8）
+## 2. 工具（Phase 1–12）
 
 | 工具 | 职责 |
 |---|---|
@@ -60,6 +60,8 @@ FreeCAD Document (Part / PartDesign / Assembly / TechDraw)
 | `drawing_create` | 编译 DrawingSpec：ISO 比例、视图布局、TechDraw 页面/视图；auto/显式线性+孔径尺寸 |
 | `drawing_export` | 导出页面为 PDF/SVG/DXF（PDF/SVG 需 GUI；headless 返回 GUI_REQUIRED） |
 | `drawing_inspect` | 返回页面、视图、比例、尺寸、输出文件与最后导出信息 |
+| `drawing_analyze` | Phase 12：分析单视图 DXF，返回单位/bbox/外轮廓/孔/图层/警告/SVG 预览；不写入 FreeCAD |
+| `drawing_import` | Phase 12：把 DXF 闭合轮廓编译成 FeatureSpec 并拉伸为可参数化 Body；支持 dry_run |
 
 工具 description 已写明输入、前置条件、返回结构、典型失败模式；公共输入不含裸 Face/Edge 索引。
 Phase 3 默认 placement-first；`backend=native` 支持 fixed/plane_coincident（offset=0、至少一个
@@ -204,6 +206,40 @@ D:\freecad\bin\freecad.exe scripts\dev\gui_demo_bridge.py
 脚本只对真实窗口帧做裁剪/缩放、字幕和 GIF 量化；若分辨率不同，调整
 `CAPTURE_BOX`（默认 `(0, 0, 2280, 1425)`）。`pyproject.toml` 的 dev extra 已包含 Pillow。
 
+### 4.8 DXF 图纸导入（Phase 12）
+
+安装可选 DXF 依赖：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dxf]"
+```
+
+先分析，不写 FreeCAD：
+
+```text
+drawing_analyze(path="D:\\...\\examples\\dxf\\plate_with_holes.dxf")
+```
+
+干跑并检查生成的 FeatureSpec：
+
+```text
+drawing_import(
+  path="D:\\...\\examples\\dxf\\plate_with_holes.dxf",
+  height=10,
+  dry_run=true
+)
+```
+
+确认后正式导入：
+
+```text
+drawing_import(path="D:\\...\\examples\\dxf\\plate_with_holes.dxf", height=10)
+```
+
+当前仅支持 **单视图、平面闭合轮廓**（LINE/ARC/CIRCLE/LWPOLYLINE/2D POLYLINE）拉伸为
+PartDesign Body；多个独立外轮廓、孔中孔、spline/hatch、多视图自动重建暂不支持。
+完整契约和错误码见 `docs/drawing_import.md` / `docs://drawing-import`。
+
 ## 5. 验收
 
 ```powershell
@@ -309,6 +345,17 @@ GUI/offscreen bridge 下对双孔板施加 front length/width + top diameter 尺
 （约 259 KB）；再创建 A4 portrait 第二页并导出 DXF，`drawing_inspect` 返回两页。预期最后一行
 `PHASE_10_ACCEPTANCE_OK`。详见 `docs/PHASE_10_REPORT.md`。
 
+Phase 12（DXF 图纸导入）：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\acceptance_phase12.py
+```
+
+创建 100×60 mm 外轮廓 + 两个 Ø10 孔，走 `drawing_analyze → drawing_import → model_inspect`，
+验证体积 58429.203673 mm³，再 `model_modify(height=20)` 验证可参数化；开口轮廓走
+`DXF_OPEN_PROFILE`。预期最后一行 `PHASE_12_ACCEPTANCE_OK`。详见 `docs/PHASE_12_REPORT.md`。
+
+
 Release（wheel/sdist）：
 
 ```powershell
@@ -355,7 +402,8 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 9 | lofted / 多孔 / 链式 boolean | 已完成 |
 | 10 | 显式尺寸（线性/孔径）+ 多页出图 | 已完成 |
 | 11 | 发布工程：wheel/sdist、v0.2.0、CI 矩阵 | 已完成 |
-| 12 | 最终全链路审计（10 个 acceptance + wheel） | 已完成 |
+| 12 | DXF 图纸导入：闭合轮廓 → 参数化 2.5D Body | 已完成（单视图） |
+| Final | 最终全链路审计（acceptance + wheel） | 已完成 |
 
 ## 8. 本机探测结论
 

@@ -53,16 +53,20 @@ def _add_curve(sketch, curve) -> int:
 
 
 def _add_geometry(sketch, geometry) -> None:
+    loop_indices: dict[int, list[int]] = {}
     for item in geometry:
         kind = item.get("kind")
-        center = item.get("center") or [0.0, 0.0]
-        cx, cy = float(center[0]), float(center[1])
         if kind == "circle":
+            center = item.get("center") or [0.0, 0.0]
             curve = Part.Circle(
-                App.Vector(cx, cy, 0.0), App.Vector(0.0, 0.0, 1.0), float(item["radius"])
+                App.Vector(float(center[0]), float(center[1]), 0.0),
+                App.Vector(0.0, 0.0, 1.0),
+                float(item["radius"]),
             )
             _add_curve(sketch, curve)
         elif kind == "rectangle":
+            center = item.get("center") or [0.0, 0.0]
+            cx, cy = float(center[0]), float(center[1])
             half_w = float(item["width"]) / 2.0
             half_h = float(item["height"]) / 2.0
             corners = [
@@ -83,8 +87,32 @@ def _add_geometry(sketch, geometry) -> None:
                 sketch.addConstraint(
                     Sketcher.Constraint("Coincident", indices[index], 2, indices[(index + 1) % 4], 1)
                 )
+        elif kind == "line":
+            segment = Part.LineSegment(
+                App.Vector(float(item["start"][0]), float(item["start"][1]), 0.0),
+                App.Vector(float(item["end"][0]), float(item["end"][1]), 0.0),
+            )
+            index = _add_curve(sketch, segment)
+            loop_indices.setdefault(int(item.get("loop", 0)), []).append(index)
+        elif kind == "arc":
+            curve = Part.ArcOfCircle(
+                App.Vector(float(item["start"][0]), float(item["start"][1]), 0.0),
+                App.Vector(float(item["mid"][0]), float(item["mid"][1]), 0.0),
+                App.Vector(float(item["end"][0]), float(item["end"][1]), 0.0),
+            )
+            index = _add_curve(sketch, curve)
+            loop_indices.setdefault(int(item.get("loop", 0)), []).append(index)
         else:
             raise ProtocolError(UNSUPPORTED, f"Unsupported sketch primitive: {kind}")
+
+    # Line/arc groups need explicit coincident constraints to form closed wires.
+    for indices in loop_indices.values():
+        if len(indices) < 2:
+            continue
+        for index in range(len(indices)):
+            sketch.addConstraint(
+                Sketcher.Constraint("Coincident", indices[index], 2, indices[(index + 1) % len(indices)], 1)
+            )
 
 
 def _add_sketch(doc, body, spec: dict):
@@ -243,6 +271,26 @@ def _profile_box(payload: dict):
             half_w = float(item["width"]) / 2.0
             half_h = float(item["height"]) / 2.0
             boxes.append((cx - half_w, cx + half_w, cy - half_h, cy + half_h))
+        elif item.get("kind") == "line":
+            start, end = item["start"], item["end"]
+            boxes.append(
+                (
+                    min(float(start[0]), float(end[0])),
+                    max(float(start[0]), float(end[0])),
+                    min(float(start[1]), float(end[1])),
+                    max(float(start[1]), float(end[1])),
+                )
+            )
+        elif item.get("kind") == "arc":
+            points = [item["start"], item["mid"], item["end"]]
+            boxes.append(
+                (
+                    min(float(point[0]) for point in points),
+                    max(float(point[0]) for point in points),
+                    min(float(point[1]) for point in points),
+                    max(float(point[1]) for point in points),
+                )
+            )
     if not boxes:
         return None
     return (

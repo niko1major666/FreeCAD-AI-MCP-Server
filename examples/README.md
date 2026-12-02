@@ -271,3 +271,21 @@ Agent 生成 [`specs/loft.json`](specs/loft.json)：两个 XY sketch 分别 `off
 - `DRAWING_SCALE_OVERFLOW`：换更大图纸、减少视图或显式更小比例。
 - `GUI_REQUIRED`：PDF/SVG 请用 `.\scripts\start_gui.ps1`；headless 用 DXF。
 - `CONNECTION_FAILED`：先 `.\scripts\start.ps1` 或 `.\scripts\start_gui.ps1`，再调用 `bridge_ping`。
+
+
+## DXF 图纸导入（Phase 12）
+
+示例文件：`examples/dxf/plate_with_holes.dxf`（100×60 mm 外轮廓 + 两个 Ø10 孔）。
+
+```text
+drawing_analyze(path="...\examples\dxf\plate_with_holes.dxf")
+  → bbox 100×60、hole_count=2、预览 SVG
+
+drawing_import(path="...\examples\dxf\plate_with_holes.dxf", height=10, dry_run=true)
+  → FeatureSpec + payload，不写 FreeCAD
+
+drawing_import(path="...\examples\dxf\plate_with_holes.dxf", height=10)
+  → 可参数化 PartDesign Body，体积 58429.203673 mm³
+```
+
+详细限制与错误码见 `docs/drawing_import.md`。

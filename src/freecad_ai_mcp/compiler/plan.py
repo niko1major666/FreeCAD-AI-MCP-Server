@@ -125,7 +125,8 @@ def _normalise_sketches(spec: dict, base_plane: str) -> list[dict]:
         geometry = []
         for item in raw.get("geometry") or []:
             entry = dict(item)
-            entry["center"] = list(entry.get("center") or [0.0, 0.0])
+            if entry.get("kind") in {"circle", "rectangle"}:
+                entry["center"] = list(entry.get("center") or [0.0, 0.0])
             geometry.append(entry)
         sketches.append(
             {
@@ -166,12 +167,20 @@ def _revolve_crosses_axis(sketch: dict, axis: str) -> bool:
         cx, cy = float(center[0]), float(center[1])
         if item.get("kind") == "rectangle":
             half = float(item.get("width" if axis == "V_Axis" else "height", 0.0)) / 2.0
+            coordinate = cx if axis == "V_Axis" else cy
+            low, high = coordinate - half, coordinate + half
         elif item.get("kind") == "circle":
             half = float(item.get("radius", 0.0))
+            coordinate = cx if axis == "V_Axis" else cy
+            low, high = coordinate - half, coordinate + half
+        elif item.get("kind") in {"line", "arc"}:
+            bounds = feasibility.geometry_bounds(item)
+            if bounds is None:
+                continue
+            low, high = (bounds[0], bounds[1]) if axis == "V_Axis" else (bounds[2], bounds[3])
         else:
             continue
-        coordinate = cx if axis == "V_Axis" else cy
-        if coordinate - half < -1e-9 and coordinate + half > 1e-9:
+        if low < -1e-9 and high > 1e-9:
             return True
     return False
 

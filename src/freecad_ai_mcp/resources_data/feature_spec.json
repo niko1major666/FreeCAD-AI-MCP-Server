@@ -66,6 +66,39 @@
             "width": {"type": "number", "exclusiveMinimum": 0},
             "height": {"type": "number", "exclusiveMinimum": 0}
           }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "start", "end"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"const": "line"},
+            "start": {"$ref": "#/$defs/point2d"},
+            "end": {"$ref": "#/$defs/point2d"},
+            "loop": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Loop id used to keep disjoint closed wires separate in one sketch."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "start", "mid", "end"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"const": "arc"},
+            "start": {"$ref": "#/$defs/point2d"},
+            "mid": {"$ref": "#/$defs/point2d"},
+            "end": {"$ref": "#/$defs/point2d"},
+            "loop": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Loop id used to keep disjoint closed wires separate in one sketch."
+            }
+          }
         }
       ]
     },

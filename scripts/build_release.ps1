@@ -52,7 +52,7 @@ os.chdir(tempfile.mkdtemp())
 from importlib import resources
 from freecad_ai_mcp import __version__
 files = resources.files("freecad_ai_mcp").joinpath("resources_data")
-for name in ("feature_spec.json", "assembly_spec.json", "drawing_spec.json", "examples_specs.json", "error_codes.md"):
+for name in ("feature_spec.json", "assembly_spec.json", "drawing_spec.json", "drawing_import.md", "examples_specs.json", "error_codes.md"):
     assert files.joinpath(name).is_file(), name
 print("RELEASE_VERIFY_OK", __version__)
 '@ | Set-Content -LiteralPath $verifyScript -Encoding UTF8

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .wire import item_bounds, sketch_bounds as _wire_sketch_bounds, wire_errors
+
 EPS = 1e-9
 MIN_MARGIN = 0.5  # mm; below this a hole is flagged as too close to the profile edge
 
@@ -40,28 +42,11 @@ def warning(code: str, message: str, hint: str | None = None) -> Check:
 
 def geometry_bounds(item: dict) -> tuple[float, float, float, float] | None:
     """Return (xmin, xmax, ymin, ymax) for one sketch primitive."""
-    center = item.get("center") or [0.0, 0.0]
-    cx, cy = float(center[0]), float(center[1])
-    if item.get("kind") == "circle":
-        radius = float(item["radius"])
-        return (cx - radius, cx + radius, cy - radius, cy + radius)
-    if item.get("kind") == "rectangle":
-        half_w = float(item["width"]) / 2.0
-        half_h = float(item["height"]) / 2.0
-        return (cx - half_w, cx + half_w, cy - half_h, cy + half_h)
-    return None
+    return item_bounds(item)
 
 
 def sketch_bounds(sketch: dict) -> tuple[float, float, float, float] | None:
-    boxes = [box for box in (geometry_bounds(item) for item in sketch.get("geometry", [])) if box]
-    if not boxes:
-        return None
-    return (
-        min(box[0] for box in boxes),
-        max(box[1] for box in boxes),
-        min(box[2] for box in boxes),
-        max(box[3] for box in boxes),
-    )
+    return _wire_sketch_bounds(sketch)
 
 
 def _inside(inner, outer, margin: float = 0.0) -> bool:
@@ -196,6 +181,16 @@ def check_plan(
                     "SKETCH_COMPLEXITY",
                     f"Sketch {sketch['name']!r} has {len(sketch['geometry'])} primitives; "
                     "Phase 2 builds simple closed contours only.",
+                )
+            )
+        closed_errors = wire_errors(sketch)
+        if closed_errors:
+            checks.append(
+                error(
+                    "WIRE_NOT_CLOSED",
+                    f"Sketch {sketch['name']!r} has invalid line/arc wire(s): "
+                    + "; ".join(closed_errors),
+                    hint="Provide closed line/arc loops with matching endpoints and distinct loop ids.",
                 )
             )
         checks.extend(_constraint_checks(sketch))

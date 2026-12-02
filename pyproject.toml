@@ -28,7 +28,8 @@ Homepage = "https://github.com/niko1major666/FreeCAD-AI-MCP-Server"
 Repository = "https://github.com/niko1major666/FreeCAD-AI-MCP-Server"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "build>=1.2", "pillow>=10"]
+dev = ["pytest>=8", "build>=1.2", "pillow>=10", "ezdxf>=1.3"]
+dxf = ["ezdxf>=1.3"]
 
 [project.scripts]
 freecad-ai-mcp = "freecad_ai_mcp.__main__:main"
