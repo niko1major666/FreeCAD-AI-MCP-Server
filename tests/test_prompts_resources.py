@@ -35,6 +35,7 @@ def test_prompts_are_registered():
         "modify_part",
         "assembly_bracket",
         "drawing_part",
+        "drawing_to_3d",
         "natural_language_demo",
     } <= names
 
@@ -61,6 +62,16 @@ def test_drawing_prompt_documents_gui_requirement():
     assert "schema://drawing" in text
     assert "GUI_REQUIRED" in text
     assert "partial" in text
+
+
+def test_drawing_to_3d_prompt_requires_preview_and_dry_run():
+    mcp = create_server(FakeBridge())
+    result = asyncio.run(mcp.get_prompt("drawing_to_3d", {"path": "C:/tmp/plate.dxf", "height": 12}))
+    text = _text(result.messages)
+    assert "docs://drawing-import" in text
+    assert "drawing_analyze" in text
+    assert "dry_run=true" in text
+    assert "12" in text
 
 
 def test_guidance_resources_are_readable():

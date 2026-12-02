@@ -54,6 +54,7 @@ def test_phase1_tools_and_resources_registered():
         "schema://feature",
         "schema://assembly",
         "schema://drawing",
+        "docs://drawing-import",
     } <= uris
 
 

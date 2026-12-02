@@ -47,6 +47,20 @@ def test_schema_is_shipped_and_addressable():
     assert schema["properties"]["operations"]["items"]["$ref"] == "#/$defs/operation"
 
 
+def test_docs_schema_matches_packaged_copy():
+    import json
+    from importlib import resources
+
+    root = __import__("pathlib").Path(__file__).resolve().parents[1]
+    docs = json.loads((root / "docs" / "schemas" / "feature_spec.json").read_text(encoding="utf-8"))
+    packaged = json.loads(
+        resources.files("freecad_ai_mcp").joinpath("resources_data", "feature_spec.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert docs == packaged
+
+
 def test_reference_spec_is_valid():
     assert validate_feature_spec(SPEC) == []
 
