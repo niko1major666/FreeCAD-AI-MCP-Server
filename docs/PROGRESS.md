@@ -5,7 +5,7 @@
 - Phase 1–11 complete; v0.2.0 release artifacts.
 - **Phase 12 (DXF → 3D) implemented**: `drawing_analyze` / `drawing_import`,
   line/arc geometry, DXF parser, acceptance script.
-- Tests: `python -m pytest` → **242 passed**.
+- Tests: `python -m pytest` → **244 passed**.
 - Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`.
 - Wheel/sdist verification: `RELEASE_VERIFY_OK 0.2.0` (release assets unchanged).
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
