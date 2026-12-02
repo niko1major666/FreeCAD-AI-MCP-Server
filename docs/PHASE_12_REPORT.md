@@ -70,6 +70,9 @@ model_modify(height=20)
 open contour
   → DXF_OPEN_PROFILE（结构化错误）
 
+arc slot body
+  → valid=true, volume=57214.601837（20×10 矩形 + 两个半圆孔）
+
 PHASE_12_ACCEPTANCE_OK
 ```
 

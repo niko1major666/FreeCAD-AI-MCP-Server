@@ -40,6 +40,20 @@ def _make_dxf(path: Path) -> None:
     doc.saveas(path)
 
 
+def _make_slot_dxf(path: Path) -> None:
+    import ezdxf
+
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 4
+    msp = doc.modelspace()
+    msp.add_lwpolyline([(0, 0), (100, 0), (100, 60), (0, 60)], close=True)
+    msp.add_line((30, 30), (50, 30))
+    msp.add_arc((50, 35), 5, 270, 90)
+    msp.add_line((50, 40), (30, 40))
+    msp.add_arc((30, 35), 5, 90, 270)
+    doc.saveas(path)
+
+
 def _start_bridge(work: Path, state_dir: Path, log_path: Path):
     env = os.environ.copy()
     env["FREECAD_MCP_STATE_DIR"] = str(state_dir)
@@ -172,6 +186,20 @@ async def _verify(server_env: dict, dxf_path: Path, work: Path) -> None:
             assert modified["data"]["valid"] is True, modified
             modified_shape = modified["data"]["shape"]
             assert abs((modified_shape["bbox"]["z"][1] - modified_shape["bbox"]["z"][0]) - 20) < 1e-3
+
+            slot_path = work / "slot.dxf"
+            _make_slot_dxf(slot_path)
+            slot = await _call(
+                session,
+                "drawing_import",
+                {"path": str(slot_path), "height": 10, "name": "slot_profile"},
+            )
+            slot_body = slot["data"]["object"]["name"]
+            slot_shape = slot["data"]["shape"]
+            assert slot_shape["valid"] is True, slot_shape
+            assert abs(slot_shape["volume"] - 57214.601837) < 20, slot_shape
+            slot_inspect = await _call(session, "model_inspect", {"object": slot_body})
+            assert slot_inspect["data"]["model"]["shape"]["solids"] == 1
 
             open_path = work / "open.dxf"
             import ezdxf
