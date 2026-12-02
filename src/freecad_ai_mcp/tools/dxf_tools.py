@@ -79,6 +79,7 @@ def register(mcp, bridge) -> None:
         tolerance: float = 0.01,
         name: str | None = None,
         profiles: str = "all",
+        heights: list[float] | None = None,
         document: str | None = None,
         dry_run: bool = False,
     ) -> dict:
@@ -93,6 +94,7 @@ def register(mcp, bridge) -> None:
           - tolerance: endpoint chaining tolerance in mm.
           - name: optional ASCII-safe Body/output name; defaults to the file stem.
           - profiles: 'all' imports every independent outer profile; 'first' keeps one.
+          - heights: optional per-profile extrusion heights, aligned with selected profiles.
           - document: optional existing document Name; a new document is created otherwise.
           - dry_run: compile only and return FeatureSpecs/payloads without touching FreeCAD.
         Preconditions: at least one closed outer profile plus optional holes; ezdxf installed.
@@ -116,6 +118,7 @@ def register(mcp, bridge) -> None:
                 height=height,
                 name=name,
                 profiles=profiles,
+                heights=heights,
             )
             plans = [compile_spec(spec, document=document) for spec in specs]
         except DxfImportError as exc:

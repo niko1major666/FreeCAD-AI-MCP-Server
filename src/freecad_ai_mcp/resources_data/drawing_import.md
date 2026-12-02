@@ -39,6 +39,7 @@ drawing_import(
   units="auto",
   layer="OUTLINE",
   profiles="all",          # all = 每个外轮廓一个 Body；first = 只取第一个
+  heights=None,            # 可选：按 profiles[] 顺序指定独立高度
   dry_run=true
 )
   -> feature_specs + plans + payloads（不创建对象）
@@ -57,6 +58,7 @@ drawing_import(..., dry_run=false)
 - `dxf_holes`：所有内孔；
 - `operations`: 先 `pad`，再用 `through_all` 的 `pocket` 切孔；
 - `parameters.length/width`：外轮廓 bbox 尺寸；
+- `parameters.height`：统一 `height` 或 `heights[]` 中对应值；
 - 坐标保留 DXF 原始坐标（按单位换算为 mm）。
 
 导入后的 Body 可继续：
@@ -75,6 +77,7 @@ drawing_import(..., dry_run=false)
 | `DXF_PARSE_FAILED` | DXF 无法解析 | 用 CAD 重新导出 ASCII DXF |
 | `DXF_OPEN_PROFILE` | 轮廓开口 | 闭合轮廓或增大 `tolerance` |
 | `DXF_ORPHAN_HOLE` | 孔无法归属任何外轮廓 | 检查重叠/嵌套轮廓，或用 `layer` 隔离 |
+| `DXF_HEIGHTS_MISMATCH` | `heights` 数量与选中 profile 不一致 | 传入与 `profiles[]` 数量相同的数组 |
 | `DXF_NESTED_ISLANDS` | 孔中孔 | 拆分零件或移除岛 |
 | `DXF_LAYER_NOT_FOUND` | 指定图层不存在 | 使用返回的 `layers` |
 | `DXF_NO_CLOSED_PROFILE` | 没有可用闭合几何 | 检查图层/实体类型 |

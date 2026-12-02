@@ -137,11 +137,15 @@ def test_multiple_outer_profiles_become_multiple_specs(tmp_path):
     analysis = analyze_dxf(path)
     assert analysis.to_dict()["profile_count"] == 2
     assert len(analysis.profiles) == 2
-    specs = build_feature_specs(analysis, height=5)
+    specs = build_feature_specs(analysis, heights=[10, 5])
     assert [spec["name"] for spec in specs] == ["two_01", "two_02"]
+    assert [spec["parameters"]["height"] for spec in specs] == [10.0, 5.0]
     assert all(spec["operations"][0]["op"] == "pad" for spec in specs)
     for spec in specs:
         compile_spec(spec)
+    with pytest.raises(DxfImportError) as exc:
+        build_feature_specs(analysis, heights=[10])
+    assert exc.value.code == "DXF_HEIGHTS_MISMATCH"
 
 
 def test_units_are_scaled_to_mm(tmp_path):
@@ -248,6 +252,24 @@ def test_drawing_import_all_profiles_calls_bridge_per_profile(tmp_path):
     assert [call[1]["payload"]["name"] for call in bridge.calls] == ["two_01", "two_02"]
     assert len(payload["data"]["feature_specs"]) == 2
     assert len(payload["data"]["objects"]) == 2
+
+
+def test_drawing_import_forwards_per_profile_heights(tmp_path):
+    path = make_dxf(
+        tmp_path / "heights.dxf",
+        [
+            ("add_lwpolyline", ([(0, 0), (10, 0), (10, 10), (0, 10)],), {"close": True}),
+            ("add_lwpolyline", ([(20, 0), (30, 0), (30, 10), (20, 10)],), {"close": True}),
+        ],
+    )
+    bridge = FakeBridge()
+    mcp = create_server(bridge)
+    _payload(
+        asyncio.run(
+            mcp.call_tool("drawing_import", {"path": str(path), "heights": [10, 4]})
+        )
+    )
+    assert [call[1]["payload"]["parameters"]["height"] for call in bridge.calls] == [10.0, 4.0]
 
 
 def test_drawing_analyze_error_is_structured(tmp_path):

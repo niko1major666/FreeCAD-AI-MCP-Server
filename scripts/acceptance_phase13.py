@@ -29,6 +29,7 @@ EXPECTED = {
     "plate_part": 100 * 60 * 10 - math.pi * 5 ** 2 * 10,
     "tab_part": 40 * 20 * 10 - math.pi * 3 ** 2 * 10,
 }
+EXPECTED_TAB_5 = 40 * 20 * 5 - math.pi * 3 ** 2 * 5
 
 
 def _make_dxf(path: Path) -> None:
@@ -152,6 +153,31 @@ async def _verify(server_env: dict, dxf_path: Path) -> None:
                 assert shape["valid"] is True, shape
                 assert shape["solids"] == 1, shape
                 assert abs(shape["volume"] - expected_volume) < 20, (body, shape, expected_volume)
+
+            height_created = await _call(
+                session,
+                "drawing_import",
+                {
+                    "path": str(dxf_path),
+                    "heights": [10, 5],
+                    "name": "height_parts",
+                },
+            )
+            height_bodies = [item["object"]["name"] for item in height_created["data"]["objects"]]
+            assert len(height_bodies) == 2, height_created
+            for body, expected_volume, expected_z in zip(
+                height_bodies,
+                [EXPECTED["plate_part"], EXPECTED_TAB_5],
+                [10, 5],
+            ):
+                inspected = await _call(session, "model_inspect", {"object": body})
+                shape = inspected["data"]["model"]["shape"]
+                assert shape["valid"] is True, shape
+                z_span = shape["bbox"]["z"][1] - shape["bbox"]["z"][0]
+                assert abs(z_span - expected_z) < 1e-3, (body, shape)
+                assert abs(shape["volume"] - expected_volume) < 20, (body, shape, expected_volume)
+            print("PHASE_14_HEIGHTS_OK")
+
 
             first = await _call(
                 session,

@@ -6,7 +6,8 @@
 - **Phase 13 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies.
 - **Phase 13 (DXF multi-profile) implemented**: multiple independent outer
   profiles → multiple parametric Bodies; per-profile holes; `profiles="first"` compatibility.
-- Tests: `python -m pytest` → **247 passed**.
+- **Phase 14 (per-profile heights) implemented**: `drawing_import(heights=[...])`.
+- Tests: `python -m pytest` → **248 passed**.
 - Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`; Phase 13 acceptance: `PHASE_13_ACCEPTANCE_OK`.
 - Wheel/sdist verification: `RELEASE_VERIFY_OK 0.3.0` (release assets unchanged).
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
@@ -131,8 +132,15 @@
   `profiles="first"` preserves Phase 12 behavior.
 - `drawing_analyze` adds `profile_count` and `profiles[]`; per-profile SVG preview.
 - Acceptance: `scripts/acceptance_phase13.py` → `PHASE_13_ACCEPTANCE_OK`.
-- Verified: two bodies 59214.601837 / 7717.256661 mm³; 247 tests.
+- Verified: two bodies 59214.601837 / 7717.256661 mm³; 248 tests.
 - Report: `docs/PHASE_13_REPORT.md`.
+
+### Phase 14 — per-profile extrusion heights
+- `drawing_import(heights=[h1,h2,...])` aligned with selected profiles.
+- `DXF_HEIGHTS_MISMATCH` on count mismatch; each value validated `(0,100000] mm`.
+- Acceptance extends Phase 13 script: `PHASE_14_HEIGHTS_OK`; second body at 5 mm,
+  volume 3858.628330 mm³.
+- Report: `docs/PHASE_14_REPORT.md`.
 
 ### Final audit — v0.2.0
 - `scripts/acceptance_all.ps1` → `ALL_ACCEPTANCE_OK` (Phase 1/2/3/3.5/4/6/7/8/9/10)

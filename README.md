@@ -3,7 +3,7 @@
 [![CI](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml/badge.svg)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/niko1major666/FreeCAD-AI-MCP-Server)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/releases)
 
-> **Phase 13：DXF 多外轮廓 / 多 Body（开发中，`0.4.0.dev0`）**；Phase 12 单视图 DXF 已随 v0.3.0 发布。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
+> **Phase 13/14：DXF 多外轮廓 / 多 Body / 逐轮廓高度（开发中，`0.4.0.dev0`）**；Phase 12 单视图 DXF 已随 v0.3.0 发布。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
 
 ![快速开始：安装 → 启动 bridge → 建模 → 修改 → 装配 → 出图](https://raw.githubusercontent.com/niko1major666/FreeCAD-AI-MCP-Server/main/docs/assets/quickstart.gif)
 
@@ -227,6 +227,7 @@ drawing_import(
   path="D:\\...\\examples\\dxf\\plate_with_holes.dxf",
   height=10,
   profiles="all",
+  heights=None,            # 可选：按 profiles[] 顺序指定 [10, 5, ...]
   dry_run=true
 )
 ```
@@ -238,8 +239,8 @@ drawing_import(path="D:\\...\\examples\\dxf\\plate_with_holes.dxf", height=10)
 ```
 
 `profiles="all"` 会为每个独立外轮廓创建一个 Body（`_01`、`_02` 后缀）；`profiles="first"`
-只取第一个。当前支持单视图、多个独立外轮廓；仍然不支持孔中孔、spline/hatch、
-多视图自动重建。
+只取第一个。`heights=[...]` 可为每个 profile 指定独立厚度；不传时使用统一 `height`。
+当前支持单视图、多个独立外轮廓；仍然不支持孔中孔、spline/hatch、多视图自动重建。
 完整契约和错误码见 `docs/drawing_import.md` / `docs://drawing-import`。
 
 ## 5. 验收
@@ -365,7 +366,9 @@ Phase 13（DXF 多外轮廓 / 多 Body）：
 
 同一张 DXF 中 100×60 板 + Ø10 孔、40×20 小件 + Ø6 孔；`drawing_import(profiles="all")`
 生成两个 Body，体积分别为 59214.601837 / 7717.256661 mm³；`profiles="first"` 保持单 Body
-兼容。预期最后一行 `PHASE_13_ACCEPTANCE_OK`。详见 `docs/PHASE_13_REPORT.md`。
+兼容；`heights=[10,5]` 验证逐轮廓高度（第二个体积 3858.628330 mm³）。预期最后一行
+`PHASE_13_ACCEPTANCE_OK`，并输出 `PHASE_14_HEIGHTS_OK`。详见 `docs/PHASE_13_REPORT.md` /
+`docs/PHASE_14_REPORT.md`。
 
 
 
@@ -417,6 +420,7 @@ prototype/                规格之前的原型（仅参考，不是交付物）
 | 11 | 发布工程：wheel/sdist、v0.2.0、CI 矩阵 | 已完成 |
 | 12 | DXF 图纸导入：闭合轮廓 → 参数化 2.5D Body | 已完成（v0.3.0，单视图） |
 | 13 | DXF 多外轮廓 / 多 Body | 已完成（单视图） |
+| 14 | 逐轮廓独立拉伸高度 | 已完成（`heights=[...]`） |
 | Final | 最终全链路审计（acceptance + wheel） | 已完成 |
 
 ## 8. 本机探测结论
