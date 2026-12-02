@@ -3,7 +3,7 @@
 ## 1. Current state
 
 - Phase 1–12 complete; v0.3.0 release artifacts (DXF import).
-- **Phase 13/14 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
+- **Phase 13–17 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
   per-profile extrusion heights; SVG/PDF vector import + filters.
 - Tests: `python -m pytest` → **257 passed**.
 - Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`; Phase 13 acceptance: `PHASE_13_ACCEPTANCE_OK`.
