@@ -2,12 +2,13 @@
 
 ## 1. Current state
 
-- Phase 1–12 complete; v0.3.0 release artifacts (DXF import).
-- **Phase 13–21 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies;
-  per-profile extrusion heights; SVG/PDF vector import + filters.
+- Phase 1–21 complete; v0.4.0 release (DXF/SVG/PDF/扫描线稿).
+- **Phase 13–21**: `0.4.0`; multiple DXF profiles → multiple Bodies;
+  per-profile extrusion heights; SVG/PDF vector import + filters; PDF clip; raster silhouette/line-art.
 - Tests: `python -m pytest` → **263 passed**.
-- Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`; Phase 13 acceptance: `PHASE_13_ACCEPTANCE_OK`.
-- Wheel/sdist verification: `RELEASE_VERIFY_OK 0.3.0` (release assets unchanged).
+- Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`; Phase 13 acceptance: `PHASE_13_ACCEPTANCE_OK`;
+  Phase 15/16/19/20/21 acceptance scripts pass.
+- Wheel/sdist verification: `RELEASE_VERIFY_OK 0.4.0`.
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
 - Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including
@@ -208,6 +209,6 @@
 
 ## 5. Next actions
 
-1. v0.3.0 released; Phase 13–21 are on main at 0.4.0.dev0.
+1. v0.4.0 released; Phase 13–21 are on main.
 2. Phase 22: OCR dimension calibration, adaptive gap close / hole protection, PDF multi-page.
 3. Multi-view reconstruction research; v0.4.0 release after validation.
