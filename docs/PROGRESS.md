@@ -2,12 +2,12 @@
 
 ## 1. Current state
 
-- Phase 1–11 complete; v0.2.0 release artifacts.
+- Phase 1–12 complete; v0.3.0 release artifacts (DXF import).
 - **Phase 12 (DXF → 3D) implemented**: `drawing_analyze` / `drawing_import`,
   line/arc geometry, DXF parser, acceptance script.
 - Tests: `python -m pytest` → **246 passed**.
 - Phase 12 acceptance: `PHASE_12_ACCEPTANCE_OK`.
-- Wheel/sdist verification: `RELEASE_VERIFY_OK 0.2.0` (release assets unchanged).
+- Wheel/sdist verification: `RELEASE_VERIFY_OK 0.3.0` (release assets unchanged).
 - Clean environment check: fresh venv + `pip install -e ".[dev]"` + import + 179 tests OK.
 - Repository: `D:\cline桌面端\FreeCAD-AI-MCP-Server`; branch `main`.
 - Bridge modes: headless (`freecadcmd`) for modeling/assembly/DXF; GUI (`freecad.exe`, including

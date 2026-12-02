@@ -3,7 +3,7 @@
 [![CI](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml/badge.svg)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/actions/workflows/ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/niko1major666/FreeCAD-AI-MCP-Server)](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/releases)
 
-> **Phase 12：DXF 图纸导入（单视图 2.5D）**；v0.2.0 发布内容保持可用。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
+> **Phase 12：DXF 图纸导入（单视图 2.5D），v0.3.0**。已覆盖桥接/只读、prismatic/revolved/lofted/boolean 建模、model_modify、placement + native 装配、TechDraw 出图（显式尺寸/多页）、Prompts/Resources、示例、一键安装/启动与 wheel/sdist。
 
 ![快速开始：安装 → 启动 bridge → 建模 → 修改 → 装配 → 出图](https://raw.githubusercontent.com/niko1major666/FreeCAD-AI-MCP-Server/main/docs/assets/quickstart.gif)
 
@@ -114,11 +114,11 @@ python -m venv .venv
 ```
 
 发布包安装（wheel，含打包后的 schema/Resources；也可直接从
-[GitHub Releases](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/releases) 下载 v0.2.0 资产）：
+[GitHub Releases](https://github.com/niko1major666/FreeCAD-AI-MCP-Server/releases) 下载 v0.3.0 资产）：
 
 ```powershell
 .\scripts\build_release.ps1 -Verify
-.\.venv\Scripts\python.exe -m pip install --force-reinstall dist\freecad_ai_mcp-0.2.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --force-reinstall dist\freecad_ai_mcp-0.3.0-py3-none-any.whl
 ```
 
 ### 4.2 启动 headless bridge
@@ -181,7 +181,7 @@ python -m venv .venv
 .\scripts\build_release.ps1 -Verify
 ```
 
-生成 `dist\freecad_ai_mcp-0.2.0-py3-none-any.whl` 与 `.tar.gz`，并在干净 venv 安装 wheel、
+生成 `dist\freecad_ai_mcp-0.3.0-py3-none-any.whl` 与 `.tar.gz`，并在干净 venv 安装 wheel、
 验证打包的 `resources_data`。CI 在 Python 3.11/3.12/3.13 上跑测试，并有独立 build job。
 详见 `docs/RELEASING.md`。
 
@@ -362,7 +362,7 @@ Release（wheel/sdist）：
 .\scripts\build_release.ps1 -Verify
 ```
 
-预期最后一行 `RELEASE_VERIFY_OK 0.2.0`；artifacts 在 `dist/`。详见 `docs/RELEASING.md`。
+预期最后一行 `RELEASE_VERIFY_OK 0.3.0`；artifacts 在 `dist/`。详见 `docs/RELEASING.md`。
 
 全链路审计：
 

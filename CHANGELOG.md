@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased — Phase 12
+## 0.3.0 — 2026-12-02
 
-- **DXF 图纸导入（单视图 2.5D）**：新增 `drawing_analyze` / `drawing_import`；
+- DXF 图纸导入（单视图 2.5D）：新增 `drawing_analyze` / `drawing_import`；
   `LINE`/`ARC`/`CIRCLE`/`LWPOLYLINE`/2D `POLYLINE` → 闭合轮廓 → FeatureSpec →
   可参数化 PartDesign Body。
 - 几何 schema 增加 `line` / `arc`（`start`/`mid`/`end` + `loop`），bridge 自动添加

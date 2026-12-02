@@ -2,8 +2,8 @@
 
 ## 1. 版本
 
-- `pyproject.toml`：`version = "0.2.0"`
-- `src/freecad_ai_mcp/__init__.py`：`__version__ = "0.2.0"`、`__phase__ = 11`
+- `pyproject.toml`：`version = "0.3.0"`
+- `src/freecad_ai_mcp/__init__.py`：`__version__ = "0.3.0"`、`__phase__ = 12`
 - `CHANGELOG.md` 记录变更。
 
 版本采用 SemVer；在 1.0 前仍可能调整 API/CLI。
@@ -18,13 +18,13 @@
 产物：
 
 ```text
-dist\freecad_ai_mcp-0.2.0-py3-none-any.whl
-dist\freecad_ai_mcp-0.2.0.tar.gz
+dist\freecad_ai_mcp-0.3.0-py3-none-any.whl
+dist\freecad_ai_mcp-0.3.0.tar.gz
 ```
 
 `-Verify` 会创建临时 venv、安装 wheel，并从临时 cwd 读取打包的
 `resources_data/{feature,assembly,drawing}_spec.json`、`examples_specs.json`、`error_codes.md`，
-最后输出 `RELEASE_VERIFY_OK 0.2.0`。
+最后输出 `RELEASE_VERIFY_OK 0.3.0`。
 
 `dist/`、`build/` 已在 `.gitignore`，不提交二进制产物。
 
@@ -39,7 +39,7 @@ dist\freecad_ai_mcp-0.2.0.tar.gz
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install dist\freecad_ai_mcp-0.2.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install dist\freecad_ai_mcp-0.3.0-py3-none-any.whl
 ```
 
 MCP 客户端配置仍使用：
