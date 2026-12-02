@@ -11,7 +11,7 @@ Phase 12 完成：
 
 - 新增 `drawing_analyze` / `drawing_import` 两个 MCP 工具；
 - DXF 闭合轮廓 → FeatureSpec → 现有 PartDesign 编译器 → 可参数化 Body；
-- 支持 `LINE`、`ARC`、`CIRCLE`、`LWPOLYLINE`、2D `POLYLINE`；
+- 支持 `LINE`、`ARC`、`CIRCLE`、`LWPOLYLINE`、2D `POLYLINE`，并展开 `INSERT` 块引用；
 - 支持 bulge 圆弧、单位换算、图层过滤、闭合容差、外轮廓/孔识别；
 - 支持 `dry_run` 预览，真实导入后仍可 `model_modify`；
 - 新增 `line` / `arc` 几何类型，bridge 负责闭合约束；

@@ -3,6 +3,7 @@
 Phase 12 intentionally supports *single-view* prismatic parts:
 
 - entities: LINE, ARC, CIRCLE, LWPOLYLINE, 2D POLYLINE;
+- INSERT block references are expanded recursively (depth <= 8);
 - layers filter, units/scale, endpoint tolerance;
 - one outer closed profile + zero or more interior holes;
 - exact LINE/ARC segments are preserved (bulges become arcs).
