@@ -16,7 +16,7 @@ Phase 12 完成：
 - 支持 `dry_run` 预览，真实导入后仍可 `model_modify`；
 - 新增 `line` / `arc` 几何类型，bridge 负责闭合约束；
 - Phase 12 验收通过：`PHASE_12_ACCEPTANCE_OK`；
-- 全量测试：`244 passed`。
+- 全量测试：`246 passed`。
 
 ## 2. 架构
 

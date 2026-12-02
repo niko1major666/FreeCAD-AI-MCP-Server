@@ -79,6 +79,46 @@ def test_arc_slot_is_preserved(tmp_path):
     compile_spec(spec)
 
 
+def test_lwpolyline_bulge_becomes_arc(tmp_path):
+    path = make_dxf(
+        tmp_path / "bulge.dxf",
+        [
+            (
+                "add_lwpolyline",
+                (
+                    [(0, 0, 0, 0, 0), (100, 0, 0, 0, 0), (100, 60, 0, 0, 0), (0, 60, 0, 0, 0)],
+                ),
+                {"format": "xyseb", "close": True},
+            ),
+            (
+                "add_lwpolyline",
+                (
+                    [(30, 30, 0, 0, 0), (50, 30, 0, 0, 1), (50, 40, 0, 0, 0), (30, 40, 0, 0, 1)],
+                ),
+                {"format": "xyseb", "close": True},
+            ),
+        ],
+    )
+    analysis = analyze_dxf(path)
+    spec = build_feature_spec(analysis, height=10)
+    kinds = [item["kind"] for item in spec["sketches"][1]["geometry"]]
+    assert kinds == ["line", "arc", "line", "arc"]
+    compile_spec(spec)
+
+
+def test_block_insert_is_expanded(tmp_path):
+    path = tmp_path / "block.dxf"
+    doc = ezdxf.new("R2010")
+    doc.header["$INSUNITS"] = 4
+    block = doc.blocks.new("PLATE")
+    block.add_lwpolyline([(0, 0), (40, 0), (40, 20), (0, 20)], close=True)
+    doc.modelspace().add_blockref("PLATE", (0, 0))
+    doc.saveas(path)
+    analysis = analyze_dxf(path)
+    assert analysis.bbox == (0.0, 40.0, 0.0, 20.0)
+    assert analysis.outer.segments
+
+
 def test_open_contour_is_actionable(tmp_path):
     path = make_dxf(tmp_path / "open.dxf", [("add_line", ((0, 0), (100, 0)), {})])
     with pytest.raises(DxfImportError) as exc:

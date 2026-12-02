@@ -463,6 +463,59 @@ class DxfAnalysis:
 
 
 
+def _expanded_entities(entity, warnings: list[str], depth: int = 0) -> list:
+    """Expand INSERT block references into their transformed entities."""
+    if entity.dxftype() != "INSERT":
+        return [entity]
+    if depth >= 8:
+        warnings.append("DXF_BLOCK_DEPTH_EXCEEDED: nested INSERT depth >= 8")
+        return []
+    try:
+        children = list(entity.virtual_entities())
+    except Exception as exc:
+        warnings.append(f"DXF_BLOCK_EXPAND_FAILED: {type(exc).__name__}: {exc}")
+        return []
+    expanded = []
+    for child in children:
+        expanded.extend(_expanded_entities(child, warnings, depth + 1))
+    return expanded
+
+
+def _analyze_entities(doc, factor: float, layer: str | None, warnings: list[str]):
+    segments: list[Segment] = []
+    circles: list[Loop] = []
+    layers: set[str] = set()
+    entity_count = 0
+    unsupported: dict[str, int] = {}
+    for top in doc.modelspace():
+        entity_count += 1
+        top_layer = str(top.dxf.get("layer", "0"))
+        if layer and top_layer != layer:
+            continue
+        for entity in _expanded_entities(top, warnings):
+            entity_layer = str(entity.dxf.get("layer", "0"))
+            if layer and entity_layer != layer:
+                # Block geometry on layer 0 inherits the INSERT layer in most CAD
+                # exports; keep the top-level filter authoritative.
+                entity_layer = top_layer
+            if entity.dxftype() not in _SUPPORTED:
+                unsupported[entity.dxftype()] = unsupported.get(entity.dxftype(), 0) + 1
+                continue
+            layers.add(entity_layer)
+            if entity.dxftype() == "CIRCLE":
+                center = _pair(entity.dxf.center)
+                circles.append(
+                    Loop(
+                        center=(center[0] * factor, center[1] * factor),
+                        radius=float(entity.dxf.radius) * factor,
+                        layer=entity_layer,
+                    )
+                )
+                continue
+            segments.extend(_entity_segments(entity, factor=factor, warnings=warnings))
+    return segments, circles, layers, entity_count, unsupported
+
+
 def analyze_dxf(
     path: str | Path,
     *,
@@ -515,31 +568,9 @@ def analyze_dxf(
             details={"layers": [item.dxf.name for item in doc.layers]},
         )
 
-    segments: list[Segment] = []
-    circles: list[Loop] = []
-    layers: set[str] = set()
-    entity_count = 0
-    unsupported: dict[str, int] = {}
-    for entity in doc.modelspace():
-        entity_count += 1
-        entity_layer = str(entity.dxf.get("layer", "0"))
-        if layer and entity_layer != layer:
-            continue
-        if entity.dxftype() not in _SUPPORTED:
-            unsupported[entity.dxftype()] = unsupported.get(entity.dxftype(), 0) + 1
-            continue
-        layers.add(entity_layer)
-        if entity.dxftype() == "CIRCLE":
-            center = _pair(entity.dxf.center)
-            circles.append(
-                Loop(
-                    center=(center[0] * factor, center[1] * factor),
-                    radius=float(entity.dxf.radius) * factor,
-                    layer=entity_layer,
-                )
-            )
-            continue
-        segments.extend(_entity_segments(entity, factor=factor, warnings=warnings))
+    segments, circles, layers, entity_count, unsupported = _analyze_entities(
+        doc, factor, layer, warnings
+    )
 
     if unsupported:
         summary = ", ".join(f"{name}×{count}" for name, count in sorted(unsupported.items()))

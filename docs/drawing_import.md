@@ -9,7 +9,7 @@ Phase 12 只处理**单视图**、**平面**、**可拉伸**零件：
 
 - 一个外闭合轮廓；
 - 0 个或多个内部孔；
-- 实体：`LINE`、`ARC`、`CIRCLE`、`LWPOLYLINE`、2D `POLYLINE`；
+- 实体：`LINE`、`ARC`、`CIRCLE`、`LWPOLYLINE`、2D `POLYLINE`；`INSERT` 块引用会展开；
 - `LWPOLYLINE` 的 bulge 会转成精确圆弧；
 - 单位：`$INSUNITS` 或显式 `units`（mm/cm/m/in/ft）；
 - 可选图层过滤、比例因子、端点闭合容差。
