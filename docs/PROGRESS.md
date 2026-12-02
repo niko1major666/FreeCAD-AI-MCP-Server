@@ -3,6 +3,7 @@
 ## 1. Current state
 
 - Phase 1–12 complete; v0.3.0 release artifacts (DXF import).
+- **Phase 13 dev**: `0.4.0.dev0`; multiple DXF profiles → multiple Bodies.
 - **Phase 13 (DXF multi-profile) implemented**: multiple independent outer
   profiles → multiple parametric Bodies; per-profile holes; `profiles="first"` compatibility.
 - Tests: `python -m pytest` → **247 passed**.
